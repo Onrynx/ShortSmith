@@ -159,7 +159,14 @@ they're in a format ffmpeg can't read. Try a normal `.mp4`.
 
 **It's slow.** The story is written by an AI on your own machine. On a laptop
 without a strong graphics card, 12–15 minutes per video is normal. Choosing a
-smaller model in Settings makes it quicker.
+smaller model in Settings makes it quicker, and writing online with your own key
+is quicker still. While it writes, the In progress page shows what the writer is
+doing that moment, so slow never looks like stuck. If your computer writes very
+slowly, a note there says roughly how long the rest will take.
+
+**It stopped and said the writer stopped or was too slow.** The computer ran out
+of free memory or could not keep up. Close other apps (games, and browsers with
+many tabs) and try again, choose a smaller model in Settings, or write online.
 
 ---
 

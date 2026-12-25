@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.8
+
+**Slow computers: always moving, never stuck for hours**
+- On a slower computer, step 1 (writing the story) could sit for hours with
+  nothing changing on screen. The writer was asked for each part of the story
+  and then waited on in silence for up to ten minutes, and a story asks it
+  dozens of times.
+- Now you can watch it work. Under the current step, a line shows what the
+  writer is doing this moment: loading into memory, reading its
+  instructions, or writing, with how many words so far and how fast.
+- If the writer stops partway, it is asked once more. If it stops again,
+  never starts, or writes far too slowly to ever finish, the video is
+  stopped within minutes and the screen says why and what to do: close other
+  apps, choose a smaller writer, or write online with your own key.
+- When your computer writes slowly, a note says so, with roughly how long
+  the rest of the story will take. On those computers the extra polishing
+  rounds are cut short, and story writing never spends more than about half
+  an hour on polishing.
+- Starting the app no longer loads the writer into memory twice.
+
 ## 2.4.7
 
 **Downloading again replaces an old copy**

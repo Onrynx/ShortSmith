@@ -187,6 +187,8 @@ def run_pipeline(state: PipelineState) -> PipelineState:
     notify("info", lane, channel, "pipeline",
            f"starting {'MOCK ' if state.get('mock') else ''}run {state['run_id']} "
            f"(engine={'langgraph' if use_lg else 'lite'})", push=False)
+    from . import llm
+    llm.reset_run()
     awake.hold()
     try:
         if use_lg:

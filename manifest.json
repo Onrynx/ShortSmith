@@ -6,16 +6,16 @@
    "size": 652
   },
   "CHANGELOG.md": {
-   "sha256": "cb4649118d95919bddf348dd2eedd57efdaf585472980c1b7e1bb876a89635b5",
-   "size": 27773
+   "sha256": "53fea2dacb64f0aa9d8071ff4f8a5182428cc5ab99d33208cbd38e709ee14d02",
+   "size": 29391
   },
   "COMPLIANCE.md": {
    "sha256": "81d19c5032d88ca40b0f87bb5d700222abbfefd0681956230779da7d9b014c79",
    "size": 3652
   },
   "README.md": {
-   "sha256": "105847e9bfec6679a98521b1448e20879379c9292904a219f792b64638451801",
-   "size": 13271
+   "sha256": "7ee1b6b0eb0bb7c8c65e0d6d143e42a0d3115e8f8c1fed0d96318a40c4f6d3fa",
+   "size": 14093
   },
   "app/icon.icns": {
    "sha256": "76cad7283bcb0fdc20c74d5840eed6672842d591c0f063efe175a1fa288bdc09",
@@ -30,8 +30,8 @@
    "size": 9844
   },
   "app/index.html": {
-   "sha256": "4501b7f364ee73eff4d5f87401228bd5c025cd35870caed1574ab4b233891df6",
-   "size": 116548
+   "sha256": "30f38370252efd8f1fb9d902c51cd7cf65eec71c8da412c46a183615acfd8b9e",
+   "size": 116989
   },
   "assets/backgrounds/README.txt": {
    "sha256": "f42e1d43e60fd499669f7ab8030aba1c4cd048146123858310fa2e65e997093a",
@@ -50,8 +50,8 @@
    "size": 5889
   },
   "shortsmith/__init__.py": {
-   "sha256": "5b4256f2652ab7c52ec2957fb30b11cabf3bbe158be69c0c9c7e1824ae307742",
-   "size": 906
+   "sha256": "a35700b84b41918361456beb4fe999c7855598d206d0648812c6ca02c52c7dde",
+   "size": 925
   },
   "shortsmith/app.py": {
    "sha256": "25b80ca314c84cb443a67b24297e8aa378661ccbf282c3ba1f494cdbcf2aed4a",
@@ -62,8 +62,8 @@
    "size": 2724
   },
   "shortsmith/boot.py": {
-   "sha256": "a12df1dcd5866d6654df5ad7c372c0083856aa36f23fd2f0167bb9c3de0962ec",
-   "size": 12925
+   "sha256": "c895474698d12c659a5188db033a02922a5c96fe63b8fc464652a78b1ebb595e",
+   "size": 13321
   },
   "shortsmith/clips.py": {
    "sha256": "09685ec5e2ffa1d91485ca6e1744c930a76f50d87f0261b4684482a24e3e2592",
@@ -86,8 +86,8 @@
    "size": 64
   },
   "shortsmith/crews/story_crew.py": {
-   "sha256": "059724e8239245e58dd757fb26cf722480f3ca7dacc3733616388c80bd9be679",
-   "size": 40599
+   "sha256": "e1c56215ee9e485c3da5461b0482a551e73e09ce188f24c82413eddb2ef9b183",
+   "size": 43065
   },
   "shortsmith/factcheck.py": {
    "sha256": "a4f98267a5d9ff7292032aea8690325c5ca6c693ec480ebecf1da12320badbc9",
@@ -102,16 +102,16 @@
    "size": 11617
   },
   "shortsmith/graph.py": {
-   "sha256": "04b7fec0a8a7797dc08cf56ab27d849b684cdb10c58497741b37cd85b93199db",
-   "size": 10405
+   "sha256": "4833ba58766d11a68fde42bc5e37d46c5c14477522119c75650a002b765bf0be",
+   "size": 10716
   },
   "shortsmith/hardware.py": {
    "sha256": "281dc7dc2d527d735998d6f484a0fe5c4c968a26e8525e7c6ba9fb5096f83cc5",
    "size": 12300
   },
   "shortsmith/llm.py": {
-   "sha256": "ebec3474c368ca18a7ac136be555cfb70befefeda5eeb065fe21aa0b2eb388f0",
-   "size": 9014
+   "sha256": "1195a3bfb44ff836a15342aa9a692128b40f973d31051e4543d42121d390db9d",
+   "size": 22850
   },
   "shortsmith/metadata.py": {
    "sha256": "3b0f167093ff5a2e55fdbacac392d6c10189fabf3ce6a175bc856a0140d10498",
@@ -134,8 +134,8 @@
    "size": 3951
   },
   "shortsmith/nodes/common.py": {
-   "sha256": "8a6a63ebdc5e5e64f498f9693fea15c43ca15a237f1861bc9af48f6ab22f8cd3",
-   "size": 1730
+   "sha256": "8889875e92acb47dcc8620f94ccf9e00cb946d1ead86206ffe3a20679f721cd1",
+   "size": 2675
   },
   "shortsmith/nodes/cutter.py": {
    "sha256": "8745b5393810ab1474037fab3b83c67e4cea185a924ca6af742771535bf0212d",
@@ -146,8 +146,8 @@
    "size": 10555
   },
   "shortsmith/nodes/script.py": {
-   "sha256": "83c2f1bdc2599c7001f15e38353304e6881c7ccd253dc344d8aad764dffc0e8b",
-   "size": 10061
+   "sha256": "34fdbc12132141299a02be750d419a0328e4d1d3d37c0f4db8a4d78750c6334c",
+   "size": 12472
   },
   "shortsmith/nodes/voice.py": {
    "sha256": "de9df596b52db883100b821d26d7868f997254b55fa79110f43b0c1bfdad7626",
@@ -234,8 +234,8 @@
    "size": 22345
   },
   "shortsmith/webapp.py": {
-   "sha256": "9165f41cbc33921fbe3b0ac55be1905283548ba685de84ce95cdb169a3c76a24",
-   "size": 57495
+   "sha256": "45d28eb7b9f66cf3dea2c1fd4a4dd2e42f1d031d8b362fdc984aef1df08f566e",
+   "size": 58921
   },
   "shortsmith/writer.py": {
    "sha256": "ea03866fa75e7048ae91561ba843351d50f5fb527c4b76dbf215a49edca8dfd1",
@@ -243,6 +243,6 @@
   }
  },
  "manifest_version": 1,
- "total_bytes": 788377,
- "version": "2.4.7"
+ "total_bytes": 813068,
+ "version": "2.4.8"
 }

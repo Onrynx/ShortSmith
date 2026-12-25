@@ -143,6 +143,8 @@ def render_state() -> dict:
         "scenes_total": st.get("scenes_total"),
         "words_written": st.get("words_written"),
         "opening": st.get("opening"),
+        "live": st.get("live") if phase == "running" else None,
+        "slow_note": st.get("slow_note") if phase == "running" else None,
         "run_id": st.get("run_id"),
     }
 

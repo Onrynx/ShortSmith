@@ -6,10 +6,18 @@ feed and (for yellow/red) get pushed to the phone.
 """
 from __future__ import annotations
 
+import threading
+
 from ..notify import notify
 from ..utils import write_status
 
 STAGES = ["script", "voice", "canvas", "cutter", "herald"]
+
+# The status file is written through one temporary file, and live() writes it
+# from the writer's progress thread while progress() writes it from the
+# render: the lock keeps the two from writing at once.
+_LOCK = threading.Lock()
+_LAST: dict = {}
 
 
 def progress(state: dict, stage: str, message: str, pct: float | None = None,
@@ -25,11 +33,32 @@ def progress(state: dict, stage: str, message: str, pct: float | None = None,
         "mock": state.get("mock"),
         "title": (state.get("script") or {}).get("title"),
     }
+    if state.get("slow_note"):
+        data["slow_note"] = state["slow_note"]
     if extra:
         data.update(extra)
-    write_status(state.get("lane", "?"), data)
-    notify(severity, state.get("lane", "?"), state.get("channel", "?"),
+    lane = state.get("lane", "?")
+    with _LOCK:
+        _LAST[lane] = data
+        write_status(lane, data)
+    notify(severity, lane, state.get("channel", "?"),
            stage, message, details=extra, push=(severity in ("red", "yellow", "green")))
+
+
+def live(state: dict, text: str) -> None:
+    """Show what is happening this moment, under the current step.
+
+    Called every couple of seconds while the writer works, so the screen moves
+    even while one reply takes minutes. Not logged, and it never raises.
+    """
+    lane = state.get("lane", "?")
+    try:
+        with _LOCK:
+            data = _LAST.get(lane)
+            if data is not None:
+                write_status(lane, {**data, "live": text})
+    except Exception:  # noqa: BLE001 — a status line must never stop a render
+        pass
 
 
 def add_fallback(state: dict, stage: str, note: str) -> None:

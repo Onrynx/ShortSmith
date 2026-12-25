@@ -22,6 +22,7 @@ import json
 import os
 import random
 import re
+import time
 
 from ..config import format_spec
 from ..llm import complete
@@ -550,14 +551,25 @@ def enforce_doctrine(script: dict, plan: dict, cfg: dict, model_info: dict,
 def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
                     model_info: dict, *, requested_seconds: float | None = None,
                     voice_style: str = "adam", want_visuals: bool = True,
-                    on_plan=None, on_progress=None) -> tuple:
+                    on_plan=None, on_progress=None, on_step=None) -> tuple:
     """Plan -> write -> fix -> length-fit. Returns (script, plan, targets).
 
     `on_plan`/`on_progress` let the caller publish live detail (the logline, the
     lines written so far) while this runs, so the bot can answer "what stage is
     it in, show me a sample" with something real instead of a stage name.
+    `on_step` is told, in words, which pass after the draft is running.
     """
+    from ..llm import writing_speed
     from ..story_planner import build_plan
+
+    began = time.time()
+
+    def step(text: str) -> None:
+        if on_step:
+            try:
+                on_step(text)
+            except Exception:  # noqa: BLE001 — telemetry must never break a render
+                pass
 
     t = targets(cfg, hero_budget, requested_seconds, voice_style,
                 model=model_info.get("model", ""))
@@ -581,12 +593,28 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
             pass
     script = write_script(plan, cfg, model_info, t, want_visuals=want_visuals,
                           on_progress=on_progress)
+
+    # The passes after the draft polish it; the draft is the story. On a
+    # computer that writes slowly they cost far more time than they add, and
+    # they were where a slow render spent its hours: up to four rounds of
+    # length fitting, each several requests. Measured, not guessed: a slow
+    # writer gets one round, and once the story has taken half an hour the
+    # rest is left to the voice step, which fits the length to the real audio.
+    speed = writing_speed()
+    slow = model_info.get("backend") == "ollama" and 0 < speed < 4.0
+    budget = began + 30 * 60
+
+    step("checking the story against the rules")
     script = enforce_doctrine(script, plan, cfg, model_info, t)
     # Only stage that re-reads the whole draft: catches contradictions
     # between distant scenes and characters the plan never had.
     from ..continuity import continuity_pass
-    script = continuity_pass(script, plan, model_info, t["llm_timeout"],
-                             always=t.get("always_continuity", False))
+    if time.time() < budget:
+        step("reading the whole story through for mistakes")
+        script = continuity_pass(script, plan, model_info, t["llm_timeout"],
+                                 always=t.get("always_continuity", False))
+    else:
+        log("info", "continuity pass skipped: the story has already taken half an hour")
 
     # Length fit on the ESTIMATE now; the voice stage refits against real audio.
     # Iterate: one pass rarely closes a big gap, and estimates are free compared
@@ -594,7 +622,13 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
     # Smaller models move less per pass, so they're allowed more attempts to
     # land on the requested duration.
     est = 0.0
-    for attempt in range(t["fit_rounds"]):
+    rounds = 1 if slow else t["fit_rounds"]
+    if slow:
+        log("info", f"writing at {speed:.1f} tokens a second: one length-fit round")
+    for attempt in range(rounds):
+        if attempt and time.time() >= budget:
+            log("info", "length fitting stopped: the story has already taken half an hour")
+            break
         scenes = script.get("scenes") or []
         est_each = [scene_seconds(s.get("narration", ""), t["wpm"], t["calibration"])
                     for s in scenes]
@@ -604,6 +638,8 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
         if rev.get("action") == "ok" or not rev.get("targets"):
             break
         before = est
+        step(f"fitting the story to {t['target_seconds']:.0f} seconds"
+             + (f" (round {attempt + 1} of {rounds})" if rounds > 1 else ""))
         script = revise_for_duration(script, rev, model_info, t)
         after = estimate_seconds(script.get("scenes") or [], t["wpm"], t["calibration"])
         log("info", f"length fit {attempt+1}: {before:.0f}s -> {after:.0f}s "

@@ -15,11 +15,12 @@ from __future__ import annotations
 from ..config import format_spec, lane_budget
 from ..crews.story_crew import generate_script, mock_script
 from ..writer import WriterUnavailable
+from .. import llm
 from ..llm import select_model
 from ..schema import (clamp_heroes, ensure_disclosure, normalize_script,
                       validate_script)
 from ..utils import log
-from .common import add_fallback, progress
+from .common import add_fallback, live, progress
 
 
 def _finalize(raw: dict, hero_budget: tuple[int, int],
@@ -34,6 +35,42 @@ def _finalize(raw: dict, hero_budget: tuple[int, int],
     if errs:
         raise ValueError("; ".join(errs))
     return script
+
+
+# A local writer slower than this, in tokens a second, gets a note on screen
+# saying so, with how long the story may take and the faster way.
+SLOW_NOTE_RATE = 4.0
+
+
+def _live_text(info: dict) -> str:
+    secs = int(info.get("seconds") or 0)
+    clock = f"{secs // 60}:{secs % 60:02d}"
+    if info.get("phase") == "writing":
+        rate = info.get("per_second") or 0
+        return (f"The writer is writing: {int(info.get('words') or 0)} words so far"
+                + (f", about {rate:g} a second" if rate else "") + ".")
+    if info.get("phase") == "reading":
+        return f"The writer is reading its instructions ({clock})."
+    return f"Loading the writer into memory ({clock}). The first time takes longest."
+
+
+def _slow_note(plan: dict, model_info: dict) -> str:
+    """After the plan, the speed is known: say so when it is slow."""
+    if model_info.get("backend") != "ollama":
+        return ""
+    rate = llm.writing_speed()
+    if not 0 < rate < SLOW_NOTE_RATE:
+        return ""
+    words = sum(int(b.get("words") or 30) for b in plan.get("beats") or []
+                if isinstance(b, dict)) or 300
+    # The draft, the fixes after it and the length fitting write the story
+    # about twice over, and reading each request costs about as much again.
+    minutes = (words / llm.WORDS_PER_TOKEN) * 2 / rate * 2 / 60
+    minutes = max(10, int(5 * -(-minutes // 5)))
+    wps = round(rate * llm.WORDS_PER_TOKEN, 1)
+    return (f"This computer writes slowly (about {wps:g} words a second), so writing "
+            f"the rest of this story may take around {minutes} minutes. Writing online "
+            "with your own free key takes a few minutes: Settings, How it writes.")
 
 
 def node_script(state: dict) -> dict:
@@ -61,6 +98,10 @@ def node_script(state: dict) -> dict:
     failure = ""
 
     if not mock and model_info["backend"] != "mock":
+        if model_info["backend"] == "ollama":
+            # A reply from a local writer can take minutes. Without a line
+            # that moves, slow looked exactly like stuck.
+            llm.watch(lambda info: live(state, _live_text(info)))
         progress(state, "script", "developing the idea into a story plan")
         try:
             # Visual prompts are only worth generating when something will
@@ -72,6 +113,9 @@ def node_script(state: dict) -> dict:
             def _published_plan(p: dict) -> None:
                 """Surface the concept the moment it exists, so the bot can say
                 what this video is actually about while it's still writing."""
+                note = _slow_note(p, model_info)
+                if note:
+                    state["slow_note"] = note
                 progress(state, "script",
                          f"writing: {str(p.get('logline',''))[:110]}",
                          extra={"logline": p.get("logline"),
@@ -89,6 +133,7 @@ def node_script(state: dict) -> dict:
                 requested_seconds=state.get("requested_seconds"),
                 voice_style=style_name, want_visuals=want_visuals,
                 on_plan=_published_plan, on_progress=_published_progress,
+                on_step=lambda text: progress(state, "script", text),
             )
             # A finished story that came out a few scenes short is still a
             # finished story. Rejecting it on the count alone threw away

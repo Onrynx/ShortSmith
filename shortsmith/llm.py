@@ -25,6 +25,7 @@ from typing import Optional
 
 from .config import detect_free_ram_gb, detect_total_ram_gb
 from .utils import env, host_reachable, http_get_json, http_post_json, log
+from .writer import WriterUnavailable
 
 # Ranked preferences. First installed match wins.
 BIG_PREFS = ["qwen3:14b", "qwen2.5:14b", "qwen3:8b", "llama3.1:8b", "llama3:latest"]
@@ -118,6 +119,318 @@ def unload(model_info: dict) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Local writing, watched while it happens
+# --------------------------------------------------------------------------- #
+# A request to the local writer used to be sent and then waited on in silence.
+# Ollama sends nothing back until a reply is finished, so a reply that was
+# crawling -- or never coming, because the computer had run out of memory --
+# looked exactly like one nearly done, until a ten-minute limit ran out. A
+# story makes dozens of requests, and the passes after the first draft gave
+# up on a failed one and went on to the next, which waited out its own ten
+# minutes. On a slow Mac that was hours at step 1 with nothing on screen
+# changing. Replies are now read as they are written: the screen shows them
+# moving, a writer that stops is noticed within minutes, one far too slow
+# ever to finish says so, and after that nothing more is asked of it.
+READY_SECONDS = 600     # loading the writer and reading the request: its first word
+STALL_SECONDS = 150     # the longest silence allowed once it has started writing
+SLOW_RATE = 1.0         # tokens a second; sustained below this, the computer is struggling
+SLOW_AFTER = 90         # seconds of writing before its speed is judged
+WORDS_PER_TOKEN = 0.75
+
+# This render's writing so far. The speed shown on screen, and the trimming of
+# optional work on slow computers, are measured from it.
+STATS = {"calls": 0, "tokens": 0, "writing_s": 0.0}
+_watcher = None
+_broken: Optional[WriterUnavailable] = None
+
+_WHAT_TO_DO = ("Close other apps (games, and browsers with many tabs) and try "
+               "again, choose a smaller writer in Settings, or write online with "
+               "your own key, which takes a few minutes.")
+
+
+class WriterStalled(WriterUnavailable):
+    """The local writer never started, stopped partway, or is far too slow.
+
+    A WriterUnavailable, so the story stages stop and say why rather than
+    carry on with a stock plan.
+    """
+
+
+def reset_run() -> None:
+    """Start a render with a clean slate: no speed measured, nothing broken."""
+    global _broken
+    _broken = None
+    STATS.update(calls=0, tokens=0, writing_s=0.0)
+
+
+def watch(fn) -> None:
+    """Have fn(info) told, every two seconds, how the reply being written is going.
+
+    info = {"phase": "loading" | "reading" | "writing", "seconds": int,
+            "words": int, "per_second": float (words)}. None stops it. A
+    watcher that raises is ignored.
+    """
+    global _watcher
+    _watcher = fn
+
+
+def writing_speed() -> float:
+    """Tokens a second across this render's replies so far; 0 before the first."""
+    secs = STATS["writing_s"]
+    return round(STATS["tokens"] / secs, 2) if secs > 0 else 0.0
+
+
+def ollama_options(model: str) -> dict:
+    """The memory and length settings every request to this model carries.
+
+    The context size has to be the same on every request, the warm-up at
+    start-up included: Ollama loads a model for one size, and a request asking
+    for another makes it unload and load the whole model again.
+
+    Ollama's own default context is far too small once the story rules and
+    the draft so far are in the request; it silently cut them short and gave
+    stubby scripts. The right size depends on the model (a 14B holds 16k
+    comfortably, a 1.5B cannot), so it comes from the model's profile. A
+    setting in .env still wins, for anyone who wants it by hand.
+    """
+    from .model_profiles import profile_for
+    prof = profile_for(model)
+    return {"num_ctx": int(env("OLLAMA_NUM_CTX", "") or prof["num_ctx"]),
+            "num_predict": int(env("OLLAMA_NUM_PREDICT", "") or prof["num_predict"])}
+
+
+def _limit(name: str, default: float) -> float:
+    try:
+        return max(0.5, float(env(name, "") or default))
+    except ValueError:
+        return float(default)
+
+
+def _tell(info: dict) -> None:
+    fn = _watcher
+    if fn:
+        try:
+            fn(info)
+        except Exception:  # noqa: BLE001 — progress must never break writing
+            pass
+
+
+def _model_loaded(base: str, model: str) -> Optional[bool]:
+    try:
+        data = http_get_json(f"{base}/api/ps", timeout=3)
+    except Exception:  # noqa: BLE001
+        return None
+    names = {str(m.get("name") or m.get("model") or "")
+             for m in (data or {}).get("models") or []}
+    return model in names or (":" not in model and f"{model}:latest" in names)
+
+
+class _WentSilent(Exception):
+    """It started writing, then stopped: worth one more try (see _ollama_chat)."""
+
+
+class _Refused(Exception):
+    def __init__(self, status: int, said: str):
+        super().__init__(f"{status}: {said}")
+        self.status, self.said = status, said
+
+
+def _minutes(seconds: float) -> str:
+    n = max(1, int(seconds // 60))     # "after 2 minutes" is true of 150 seconds
+    return "1 minute" if n == 1 else f"{n} minutes"
+
+
+def _not_ready(phase: str, limit: float) -> WriterStalled:
+    mins = _minutes(limit)
+    if phase == "reading":
+        return WriterStalled(
+            f"The writer had not started writing after {mins} of reading "
+            "its instructions, so this story was stopped. This computer is too "
+            "slow for this writer. Choose a smaller writer in Settings, or write "
+            "online with your own key, which takes a few minutes.")
+    return WriterStalled(
+        f"The writer was still loading into memory after {mins}, so this "
+        "story was stopped. The computer is probably short of free memory. "
+        + _WHAT_TO_DO)
+
+
+def _too_slow(rate: float) -> WriterStalled:
+    wpm = max(1, int(rate * WORDS_PER_TOKEN * 60))
+    return WriterStalled(
+        f"This computer is writing too slowly for this writer right now (about "
+        f"{wpm} words a minute), so this story was stopped rather than left "
+        "running for hours. " + _WHAT_TO_DO)
+
+
+def _plain_failure(said: str) -> WriterUnavailable:
+    low = said.lower()
+    if any(w in low for w in ("memory", "killed", "terminated", "oom")):
+        return WriterUnavailable(
+            "The writer could not fit in this computer's free memory, so this "
+            "story was stopped. " + _WHAT_TO_DO)
+    return WriterUnavailable(
+        "The writer could not start on this computer, so this story was "
+        "stopped. Try again. If it happens again, close other apps, choose a "
+        "smaller writer in Settings, or write online with your own key.")
+
+
+def _stream_reply(base: str, payload: dict, writing_limit: float,
+                  ready_s: float | None = None) -> str:
+    """Send one request with streaming on, and read the reply as it is written."""
+    import http.client
+    import json
+    import socket
+    import threading
+    import urllib.parse
+
+    ready_s = ready_s or _limit("SHORTSMITH_WRITER_READY", READY_SECONDS)
+    stall_s = _limit("SHORTSMITH_WRITER_STALL", STALL_SECONDS)
+    slow_after = _limit("SHORTSMITH_WRITER_SLOW_AFTER", SLOW_AFTER)
+    model = payload["model"]
+    u = urllib.parse.urlsplit(base)
+    began = time.time()
+    st = {"phase": "loading", "tokens": 0, "first": 0.0}
+    stop = threading.Event()
+
+    def ticker() -> None:
+        checked = 0.0
+        while not stop.wait(2.0):
+            now = time.time()
+            # Before the first word: still loading the model, or reading?
+            if st["phase"] != "writing" and now - checked >= 15:
+                checked = now
+                loaded = _model_loaded(base, model)
+                if loaded is not None and st["phase"] != "writing":
+                    st["phase"] = "reading" if loaded else "loading"
+            words = int(st["tokens"] * WORDS_PER_TOKEN)
+            writing = now - st["first"] if st["first"] else 0.0
+            _tell({"phase": st["phase"], "seconds": int(now - began), "words": words,
+                   "per_second": round(words / writing, 1) if writing > 1 else 0.0})
+
+    tick = threading.Thread(target=ticker, daemon=True)
+    conn = http.client.HTTPConnection(u.hostname or "localhost", u.port or 80,
+                                      timeout=ready_s)
+    tick.start()
+    try:
+        conn.request("POST", u.path.rstrip("/") + "/api/chat",
+                     body=json.dumps(payload).encode("utf-8"),
+                     headers={"Content-Type": "application/json"})
+        sock = conn.sock
+        try:
+            resp = conn.getresponse()
+        except TimeoutError:
+            raise _not_ready(st["phase"], ready_s) from None
+        if resp.status >= 400:
+            said = resp.read(4000).decode("utf-8", "replace")
+            try:
+                said = str(json.loads(said).get("error") or said)
+            except Exception:  # noqa: BLE001
+                pass
+            raise _Refused(resp.status, said.strip()[:300])
+        parts: list[str] = []
+        blank_run = 0
+        while True:
+            if sock is not None:
+                sock.settimeout(stall_s if st["first"]
+                                else max(1.0, ready_s - (time.time() - began)))
+            try:
+                line = resp.readline()
+            except (TimeoutError, socket.timeout):
+                if st["first"]:
+                    raise _WentSilent(
+                        "The writer stopped partway through and had not carried on "
+                        f"after {_minutes(stall_s)}, so this story was stopped. This "
+                        "usually means the computer ran out of free memory. "
+                        + _WHAT_TO_DO) from None
+                raise _not_ready(st["phase"], ready_s) from None
+            if not line:
+                raise RuntimeError("the writer closed the connection before finishing")
+            try:
+                chunk = json.loads(line)
+            except ValueError:
+                continue
+            if chunk.get("error"):
+                raise _Refused(500, str(chunk["error"])[:300])
+            msg = chunk.get("message") or {}
+            piece = msg.get("content") or ""
+            if piece or msg.get("thinking"):
+                now = time.time()
+                if not st["first"]:
+                    st["first"], st["phase"] = now, "writing"
+                st["tokens"] += 1
+                if piece:
+                    parts.append(piece)
+                    # Under a JSON shape a small model can get stuck writing
+                    # blank space it is not allowed to stop: give up on the reply.
+                    blank_run = blank_run + 1 if not piece.strip() else 0
+                    if blank_run > 300:
+                        raise ValueError("the writer got stuck writing blank space")
+                writing = now - st["first"]
+                if (writing >= slow_after and st["tokens"] / writing < SLOW_RATE) \
+                        or writing > writing_limit:
+                    raise _too_slow(st["tokens"] / max(writing, 1.0))
+            if chunk.get("done"):
+                n = int(chunk.get("eval_count") or st["tokens"])
+                secs = float(chunk.get("eval_duration") or 0) / 1e9
+                if secs <= 0 and st["first"]:
+                    secs = time.time() - st["first"]
+                STATS["calls"] += 1
+                STATS["tokens"] += n
+                STATS["writing_s"] += secs
+                return "".join(parts)
+    finally:
+        stop.set()
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+        tick.join(timeout=5)
+
+
+def _ollama_chat(base: str, payload: dict, writing_limit: float) -> str:
+    """One reply, tried a second time if Ollama failed, was not there, or went
+    silent partway through.
+
+    A model that did not load in time often loads on the next attempt, and a
+    pause from a busy moment often passes. A second failure is the computer,
+    and is said plainly. A writer far too slow, or one that never started,
+    is not asked again: those do not pass in a few minutes.
+    """
+    model = payload["model"]
+    ready = None
+    for attempt in (1, 2):
+        try:
+            return _stream_reply(base, payload, writing_limit, ready)
+        except _WentSilent as quiet:
+            if attempt == 2:
+                raise WriterStalled(str(quiet)) from None
+            # A busy moment -- a game, a backup, a video in the browser -- can
+            # pause the writer for minutes and pass: on a laptop running a
+            # game, one reply that takes two seconds took three minutes. Once
+            # more, with less patience for the first word.
+            log("warn", "the writer went silent partway through; asking once more")
+            ready = min(_limit("SHORTSMITH_WRITER_READY", READY_SECONDS), 240.0)
+        except _Refused as r:
+            if r.status == 404:
+                raise WriterUnavailable(
+                    f"The writer {model} is not on this computer any more. Choose "
+                    "one in Settings, under How it writes.") from None
+            if r.status < 500:
+                raise RuntimeError(f"the writer refused the request ({r.said[:160]})") from None
+            if attempt == 2:
+                raise _plain_failure(r.said) from None
+            log("warn", f"the writer failed ({r.said[:160]}); trying once more")
+        except ConnectionError as exc:
+            if attempt == 2:
+                raise WriterUnavailable(
+                    "The writer on this computer stopped running, so this story was "
+                    "stopped. Open Ollama, or restart Shortsmith, then try again.") from None
+            log("warn", f"could not reach the writer ({exc}); trying once more")
+        time.sleep(_limit("SHORTSMITH_WRITER_RETRY_PAUSE", 5))
+    raise RuntimeError("unreachable")
+
+
+# --------------------------------------------------------------------------- #
 # Direct completion (single-shot fallback path, no CrewAI needed)
 # --------------------------------------------------------------------------- #
 def complete(system: str, user: str, model_info: dict,
@@ -131,31 +444,27 @@ def complete(system: str, user: str, model_info: dict,
     ignore counts written in words all the time; asked in words for one scene
     and given a four-scene shape, an 8B wrote four.
     """
+    global _broken
     backend = model_info.get("backend")
-    # Context/output limits are per-model, not global — see model_profiles.
-    from .model_profiles import profile_for
-    _prof = profile_for(model_info.get("model", ""))
     if backend == "openai":
         from .writer import chat
         return chat(system, user, model_info, json_mode=json_mode or bool(schema),
                     temperature=temperature, timeout=timeout)
     if backend == "ollama":
+        if _broken is not None:
+            # The writer already stopped or failed in this render. The passes
+            # still to come would each wait out their own limits before
+            # failing the same way, so they are told at once.
+            raise _broken
         payload = {
             "model": model_info["model"],
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "stream": False,
-            # Ollama defaults to a 4096 context — far too small once the story
-            # doctrine + the draft being continued are in the prompt, which
-            # silently truncates and produces stubby scripts. The right size
-            # depends on the model: a 14B can hold 16k comfortably, a 1.5B
-            # cannot, so these come from the model's profile. An explicit env
-            # var still wins, for anyone who wants to override by hand.
+            "stream": True,
             "options": {"temperature": temperature,
-                        "num_ctx": int(env("OLLAMA_NUM_CTX", "") or _prof["num_ctx"]),
-                        "num_predict": int(env("OLLAMA_NUM_PREDICT", "") or _prof["num_predict"])},
+                        **ollama_options(model_info["model"])},
         }
         if schema:
             payload["format"] = schema
@@ -163,19 +472,23 @@ def complete(system: str, user: str, model_info: dict,
             payload["format"] = "json"
         if model_info["model"].startswith(("qwen3", "deepseek-r1")):
             payload["think"] = False  # thinking mode is 10x slower; not needed here
-        url = f"{model_info['base_url']}/api/chat"
+        base = model_info["base_url"]
+        writing_limit = max(float(timeout or 0), 600.0)
         began = time.time()
         try:
-            data = http_post_json(url, payload, timeout=timeout)
-        except Exception:
-            # An Ollama too old to take a shape refuses at once. Anything that
-            # took longer than that failed for another reason, and asking
-            # again would only double the wait.
-            if not schema or time.time() - began > 20:
+            try:
+                return _ollama_chat(base, payload, writing_limit)
+            except WriterUnavailable:
                 raise
-            payload["format"] = "json"
-            data = http_post_json(url, payload, timeout=timeout)
-        if isinstance(data, dict):
-            return (data.get("message", {}) or {}).get("content", "") or ""
-        return str(data)
+            except Exception:
+                # An Ollama too old to take a shape refuses at once. Anything
+                # that took longer than that failed for another reason, and
+                # asking again would only double the wait.
+                if not schema or time.time() - began > 20:
+                    raise
+                payload["format"] = "json"
+                return _ollama_chat(base, payload, writing_limit)
+        except WriterUnavailable as exc:
+            _broken = exc
+            raise
     raise RuntimeError(f"backend '{backend}' cannot complete()")

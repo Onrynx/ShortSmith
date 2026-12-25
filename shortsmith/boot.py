@@ -135,10 +135,18 @@ def _record_warm(seconds: float) -> None:
 
 
 def _warm_model(model: str) -> None:
-    """Ask for one token so the weights are resident before the user clicks."""
+    """Ask for one token so the weights are resident before the user clicks.
+
+    It loads the model with the same context size the story requests use.
+    Without that, Ollama loaded it here at its own default size, and the first
+    story request made it unload and load the whole model again: on a slow
+    computer, minutes spent loading twice.
+    """
     import json
-    payload = json.dumps({"model": model, "prompt": "hi",
-                          "stream": False, "options": {"num_predict": 1}}).encode()
+    from .llm import ollama_options
+    payload = json.dumps({"model": model, "prompt": "hi", "stream": False,
+                          "options": {"num_predict": 1,
+                                      "num_ctx": ollama_options(model)["num_ctx"]}}).encode()
     req = urllib.request.Request(f"{_base_url()}/api/generate", data=payload,
                                  headers={"Content-Type": "application/json"})
     urllib.request.urlopen(req, timeout=600).read()
