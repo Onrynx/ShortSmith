@@ -117,23 +117,57 @@ def log(level: str, msg: str) -> None:
 # --------------------------------------------------------------------------- #
 # JSON helpers (atomic writes)
 # --------------------------------------------------------------------------- #
+# On Windows a file cannot be replaced while another program has it open, and
+# cannot be opened while it is being replaced. The app reads the render's
+# status file about once a second while the render rewrites it, so now and
+# then the two met: the render's write failed with "Access is denied" and took
+# the render down with it, or the app's read failed and it briefly believed
+# nothing was rendering -- long enough to start a second render on top of the
+# first. A sync client such as OneDrive holding a file causes the same. Both
+# sides are done within milliseconds, so each waits a moment and tries again.
+_BUSY_TRIES = 40
+_BUSY_PAUSE = 0.025
+
+
 def read_json(path: Path | str, default: Any = None) -> Any:
-    try:
-        p = Path(path)
-        if not p.exists():
+    p = Path(path)
+    for attempt in range(_BUSY_TRIES):
+        try:
+            if not p.exists():
+                return default
+            return json.loads(p.read_text(encoding="utf-8"))
+        except PermissionError as exc:
+            if attempt == _BUSY_TRIES - 1:
+                log("warn", f"read_json {path}: {exc}")
+                return default
+            time.sleep(_BUSY_PAUSE)
+        except Exception as exc:
+            log("warn", f"read_json {path}: {exc}")
             return default
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception as exc:
-        log("warn", f"read_json {path}: {exc}")
-        return default
+    return default
 
 
 def write_json(path: Path | str, data: Any) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    # A temporary file of its own for each writer: the render's two threads,
+    # or the render and the app, writing the same file at once used to share
+    # one, and could swap each other's half-written copies into place.
+    import threading
+    tmp = p.with_name(f"{p.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    for attempt in range(_BUSY_TRIES):
+        try:
+            tmp.replace(p)
+            return
+        except PermissionError:
+            if attempt == _BUSY_TRIES - 1:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                raise
+            time.sleep(_BUSY_PAUSE)
 
 
 def append_jsonl(path: Path | str, obj: Any) -> None:
@@ -239,6 +273,60 @@ def http_post_json(url: str, payload: dict, headers: dict | None = None,
             return json.loads(body)
         except Exception:
             return body
+
+
+PULL_SILENCE = 180      # seconds with no word from Ollama at all
+PULL_NO_GAIN = 600      # seconds of messages, but no more of the model arriving
+
+
+class DownloadStalled(RuntimeError):
+    """A model download that stopped moving. Pressing Download again resumes it."""
+
+
+def ollama_pull(base: str, model: str, on_message: Callable[[dict], None]) -> None:
+    """Download a model through Ollama, and give up when it stops moving.
+
+    It used to be waited on with no limit at all. A download whose connection
+    dropped -- the Wi-Fi changing, the laptop going to sleep -- sat at the same
+    percentage for good, and the app would not start another one until it was
+    restarted. Ollama keeps what it already has, so asking again carries on
+    from where it stopped.
+    """
+    silence = float(env("SHORTSMITH_PULL_SILENCE", "") or PULL_SILENCE)
+    no_gain = float(env("SHORTSMITH_PULL_NO_GAIN", "") or PULL_NO_GAIN)
+    stalled = DownloadStalled(
+        "The download stopped moving: check the internet connection, then press "
+        "Download again. It carries on from where it stopped.")
+    req = urllib.request.Request(
+        f"{base}/api/pull", data=json.dumps({"model": model, "stream": True}).encode(),
+        headers={"Content-Type": "application/json"})
+    most: dict = {}
+    gained_at = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=silence) as resp:
+            for raw in resp:
+                if not raw.strip():
+                    continue
+                try:
+                    msg = json.loads(raw.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                if msg.get("error"):
+                    raise RuntimeError(str(msg["error"]))
+                done = msg.get("completed") or 0
+                key = msg.get("digest") or msg.get("status") or ""
+                if done > most.get(key, 0):
+                    most[key] = done
+                    gained_at = time.time()
+                if msg.get("total") and time.time() - gained_at > no_gain:
+                    raise stalled
+                on_message(msg)
+    except TimeoutError:
+        raise stalled from None
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, TimeoutError):
+            raise stalled from None
+        raise
 
 
 def sha256_of(path: Path | str, chunk: int = 1 << 20) -> str:
@@ -541,6 +629,90 @@ def run_ffmpeg(args: list[str], cwd: Optional[Path | str] = None,
         return False, "ffmpeg timed out"
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)
+
+
+_JUDGE_ENCODE_AFTER = 60.0   # seconds of encoding before its pace is judged
+
+
+def run_ffmpeg_watched(args: list[str], cwd: Optional[Path | str] = None,
+                       seconds: float = 0.0,
+                       on_progress: Optional[Callable[[float], None]] = None,
+                       stall: float = 300.0, cap: float = 7200.0,
+                       max_seconds: float = 0.0) -> tuple[bool, str]:
+    """run_ffmpeg for a long encode: it says how far it has got, and is stopped
+    when it stops moving rather than after a fixed time.
+
+    The final encode used to run under a flat twenty-minute limit with
+    nothing on screen moving. On a slow laptop a longer video could be killed
+    just short of finishing. `seconds` is the length being made, for the
+    percentage. With `max_seconds`, an encode on course to take longer than
+    that is stopped after its first minute ("ffmpeg too slow"), so the caller
+    can switch to a quicker setting instead of waiting it out.
+    """
+    import threading
+    cmd = [ffmpeg_path(), "-y", "-hide_banner", "-loglevel", "error",
+           "-nostats", "-progress", "pipe:1", *args]
+    try:
+        proc = subprocess.Popen(cmd, cwd=str(cwd) if cwd else None,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                                errors="replace", **no_window_kwargs())
+    except FileNotFoundError:
+        return False, "ffmpeg not found on PATH"
+    errors: list[str] = []
+    st = {"at": 0.0, "moved": time.time()}
+
+    def read_errors() -> None:
+        for line in proc.stderr:
+            errors.append(line)
+            del errors[:-200]
+
+    def read_progress() -> None:
+        for line in proc.stdout:
+            key, _, val = line.strip().partition("=")
+            if key not in ("out_time_us", "out_time_ms"):   # both are microseconds
+                continue
+            try:
+                at = int(val) / 1e6
+            except ValueError:
+                continue
+            if at > st["at"]:
+                st["at"], st["moved"] = at, time.time()
+                if on_progress and seconds:
+                    try:
+                        on_progress(min(99.0, at / seconds * 100))
+                    except Exception:  # noqa: BLE001 — progress must never stop an encode
+                        pass
+
+    readers = [threading.Thread(target=f, daemon=True) for f in (read_errors, read_progress)]
+    for t in readers:
+        t.start()
+    began = time.time()
+    stopped = ""
+    while proc.poll() is None:
+        time.sleep(0.5)
+        now = time.time()
+        took = now - began
+        if now - st["moved"] > stall:
+            stopped = "ffmpeg stopped making progress"
+        elif took > cap:
+            stopped = "ffmpeg took too long"
+        elif (max_seconds and seconds and took > _JUDGE_ENCODE_AFTER and st["at"] > 0
+              and took / (st["at"] / seconds) > max_seconds):
+            stopped = "ffmpeg too slow"
+        if stopped:
+            proc.kill()
+            break
+    proc.wait()
+    for t in readers:
+        t.join(timeout=5)
+    tail = "".join(errors).strip()
+    if stopped:
+        log("warn", f"{stopped} after {time.time() - began:.0f}s: {tail[-300:]}")
+        return False, stopped
+    if proc.returncode != 0:
+        log("warn", f"ffmpeg rc={proc.returncode}: {tail[-500:]}")
+    return proc.returncode == 0, tail
 
 
 def ffprobe_duration(path: Path | str) -> float:

@@ -19,7 +19,7 @@ from pathlib import Path
 from ..utils import (MODELS_DIR, ensure_dir, env, estimate_speech_seconds,
                      host_reachable, http_download, log, run_ffmpeg, wav_duration,
                      write_silence_wav)
-from .common import add_fallback, progress
+from .common import add_fallback, live, progress
 
 KOKORO_ONNX_URL = env("KOKORO_ONNX_URL",
     "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx")
@@ -251,6 +251,7 @@ def node_voice(state: dict) -> dict:
         return str(out), round(wav_duration(out) or estimate_speech_seconds(text), 3)
 
     for i, sc in enumerate(scenes):
+        live(state, f"Recording scene {i + 1} of {len(scenes)}")
         path, dur = synth_one(i, sc.get("narration"))
         audio_paths.append(path)
         durations.append(dur)

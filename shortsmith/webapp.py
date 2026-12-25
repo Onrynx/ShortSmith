@@ -362,32 +362,24 @@ def _pull_worker(model: str) -> None:
     import urllib.request
     from .llm import ollama_base_url
 
-    base = ollama_base_url() if callable(globals().get("ollama_base_url", None)) else None
-    base = base or "http://localhost:11434"
+    # The address the rest of the app uses. This used to look for it in the
+    # wrong place, never found it, and always downloaded through the default
+    # address, whatever OLLAMA_BASE_URL said.
+    base = ollama_base_url() or "http://localhost:11434"
     _PULL.update(model=model, status="downloading", percent=0,
                  done_gb=0.0, total_gb=0.0, error=None)
     try:
-        req = urllib.request.Request(
-            f"{base}/api/pull",
-            data=_json.dumps({"model": model, "stream": True}).encode(),
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=None) as resp:
-            for raw in resp:
-                if not raw.strip():
-                    continue
-                try:
-                    msg = _json.loads(raw.decode("utf-8", "replace"))
-                except ValueError:
-                    continue
-                if msg.get("error"):
-                    _PULL.update(status="failed", error=str(msg["error"]))
-                    return
-                done, total = msg.get("completed"), msg.get("total")
-                if done and total:
-                    _PULL.update(percent=round(done / total * 100, 1),
-                                 done_gb=round(done / 1024 ** 3, 2),
-                                 total_gb=round(total / 1024 ** 3, 2))
-                _PULL["status"] = str(msg.get("status") or "downloading")
+        from .utils import ollama_pull
+
+        def seen(msg: dict) -> None:
+            done, total = msg.get("completed"), msg.get("total")
+            if done and total:
+                _PULL.update(percent=round(done / total * 100, 1),
+                             done_gb=round(done / 1024 ** 3, 2),
+                             total_gb=round(total / 1024 ** 3, 2))
+            _PULL["status"] = str(msg.get("status") or "downloading")
+
+        ollama_pull(base, model, seen)
         _PULL.update(status="done", percent=100.0)
         log("info", f"model {model} downloaded")
     except Exception as exc:  # noqa: BLE001

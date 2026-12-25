@@ -75,26 +75,17 @@ def _pull_writer(model: str) -> None:
     base = ollama_base_url() or "http://localhost:11434"
     _set(stage="writer", step=1, percent=0.0, model=model,
          label=f"Downloading {model}")
-    req = urllib.request.Request(
-        f"{base}/api/pull",
-        data=json.dumps({"model": model, "stream": True}).encode(),
-        headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=None) as resp:
-        for raw in resp:
-            if not raw.strip():
-                continue
-            try:
-                msg = json.loads(raw.decode("utf-8", "replace"))
-            except ValueError:
-                continue
-            if msg.get("error"):
-                raise RuntimeError(str(msg["error"]))
-            done, total = msg.get("completed"), msg.get("total")
-            if done and total:
-                _set(percent=round(done / total * 100, 1),
-                     done_gb=round(done / 1024 ** 3, 2),
-                     total_gb=round(total / 1024 ** 3, 2),
-                     label=f"Downloading {model}")
+    from .utils import ollama_pull
+
+    def seen(msg: dict) -> None:
+        done, total = msg.get("completed"), msg.get("total")
+        if done and total:
+            _set(percent=round(done / total * 100, 1),
+                 done_gb=round(done / 1024 ** 3, 2),
+                 total_gb=round(total / 1024 ** 3, 2),
+                 label=f"Downloading {model}")
+
+    ollama_pull(base, model, seen)
     _set(percent=100.0)
 
 

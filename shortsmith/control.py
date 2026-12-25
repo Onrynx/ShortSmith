@@ -492,7 +492,10 @@ def run_now(channel: str, lane: str = RENDER_SLOT, mock: bool = False,
         cmd += ["--run-id", run_id]
     if lane == RENDER_SLOT:
         with _launch_lock:
-            if render_in_progress() or _recently_launched():
+            # The process itself too, not only its status file: a status
+            # file that could not be read for a moment must not let a second
+            # render start on top of a running one.
+            if render_in_progress() or _recently_launched() or _render_alive() is True:
                 return {"ok": False, "error": "a render is already running"}
             _launching["at"] = time.time()
             res = _spawn(cmd, f"{channel}_{lane}")

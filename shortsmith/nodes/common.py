@@ -9,13 +9,13 @@ from __future__ import annotations
 import threading
 
 from ..notify import notify
-from ..utils import write_status
+from ..utils import log, write_status
 
 STAGES = ["script", "voice", "canvas", "cutter", "herald"]
 
-# The status file is written through one temporary file, and live() writes it
-# from the writer's progress thread while progress() writes it from the
-# render: the lock keeps the two from writing at once.
+# live() writes the status file from the writer's progress thread while
+# progress() writes it from the render: the lock keeps the two in order, so an
+# older update never lands on top of a newer one.
 _LOCK = threading.Lock()
 _LAST: dict = {}
 
@@ -40,7 +40,12 @@ def progress(state: dict, stage: str, message: str, pct: float | None = None,
     lane = state.get("lane", "?")
     with _LOCK:
         _LAST[lane] = data
-        write_status(lane, data)
+        try:
+            write_status(lane, data)
+        except OSError as exc:
+            # The screen misses one update; the render carries on. A status
+            # line was never worth stopping a video for.
+            log("warn", f"could not update the progress screen: {exc}")
     notify(severity, lane, state.get("channel", "?"),
            stage, message, details=extra, push=(severity in ("red", "yellow", "green")))
 

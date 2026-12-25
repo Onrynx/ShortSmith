@@ -149,7 +149,10 @@ def _warm_model(model: str) -> None:
                                       "num_ctx": ollama_options(model)["num_ctx"]}}).encode()
     req = urllib.request.Request(f"{_base_url()}/api/generate", data=payload,
                                  headers={"Content-Type": "application/json"})
-    urllib.request.urlopen(req, timeout=600).read()
+    # Three minutes, not ten. The app is not usable until this returns, and on
+    # a computer short of memory a load can take far longer; past this the app
+    # opens anyway and the first video finishes loading the writer, saying so.
+    urllib.request.urlopen(req, timeout=180).read()
 
 
 def _run() -> None:

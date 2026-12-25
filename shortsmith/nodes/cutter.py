@@ -17,8 +17,8 @@ import wave
 from pathlib import Path
 
 from ..config import format_spec
-from ..utils import ensure_dir, env, has_ffmpeg, log, run_ffmpeg
-from .common import add_error, add_fallback, progress
+from ..utils import ensure_dir, env, has_ffmpeg, log, run_ffmpeg, run_ffmpeg_watched
+from .common import add_error, add_fallback, live, progress
 
 FPS = 30
 
@@ -441,7 +441,7 @@ def node_cutter(state: dict) -> dict:
 
     sub_filter = "ass=captions.ass"
 
-    def _final_args(use_subs: bool) -> list[str]:
+    def _final_args(use_subs: bool, preset: str = "medium") -> list[str]:
         inputs = ["-f", "concat", "-safe", "0", "-i", "segments/list.txt"]
         parts = []
         vlabel = "0:v"
@@ -455,16 +455,30 @@ def node_cutter(state: dict) -> dict:
         args += ["-map", vlabel, "-map", alabel]
         if total:
             args += ["-t", f"{total:.3f}"]
-        args += ["-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        args += ["-c:v", "libx264", "-preset", preset, "-crf", "20",
                  "-pix_fmt", "yuv420p", "-r", str(FPS),
                  "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
                  _abs_fwd(final)]
         return args
 
+    def _encode(subs: bool, preset: str, limit: float = 0.0) -> tuple[bool, str]:
+        return run_ffmpeg_watched(
+            _final_args(subs, preset), cwd=workdir, seconds=total or 0.0,
+            on_progress=lambda pct: live(state, f"Putting the video together: {pct:.0f}%"),
+            cap=max(3600.0, (total or 60.0) * 40), max_seconds=limit)
+
     attempts = [("captions", True), ("bare concat (captions failed)", False)]
     assembled = False
+    preset = "medium"
     for label, subs in attempts:
-        ok, err = run_ffmpeg(_final_args(subs), cwd=workdir, timeout=1200)
+        # The careful setting first, unless it is on course to take over half
+        # an hour here. Too slow is not broken: the same video, captions and
+        # all, with the quicker setting -- not a second slow try without them.
+        ok, err = _encode(subs, preset, 1800.0 if preset == "medium" else 0.0)
+        if not ok and err.startswith("ffmpeg ") and preset == "medium":
+            preset = "veryfast"
+            log("warn", f"final assembly: {err}; using the quicker setting")
+            ok, err = _encode(subs, preset)
         if ok and final.exists():
             if label != "captions":
                 add_fallback(state, "cutter", f"final assembly degraded: {label} ({err[-120:]})")

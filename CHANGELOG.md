@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.4.9
+
+**More places that could hang or fail, found and fixed**
+- On Windows, a video could fail at any step with "Access is denied" if the
+  app happened to be reading its progress at that same instant, and for that
+  instant the app could believe nothing was being made. Both now wait a
+  moment and try again. This also helps when the Shortsmith folder is kept
+  in OneDrive.
+- A writer download whose connection dropped (the Wi-Fi changing, the laptop
+  going to sleep) could sit at the same percentage forever, and no other
+  download could start until Shortsmith was restarted. It now stops after a
+  few minutes without progress and says so, and pressing Download again
+  carries on from where it stopped.
+- Downloading a writer in the app now goes to the right place when Ollama is
+  set up at a different address.
+- Putting the video together (step 4) shows how far it has got, and is no
+  longer cut off after twenty minutes on a slow computer. If it is on course
+  to take more than half an hour, it switches to a quicker setting and keeps
+  the captions. Before, a slow computer could end up with a second slow try
+  and a video without captions.
+- The voice step shows which scene it is recording.
+- On a computer short of memory, the app no longer waits up to ten minutes
+  for the writer to load before you can use it. After three minutes it
+  opens, and the writer finishes loading when you make a video.
+
 ## 2.4.8
 
 **Slow computers: always moving, never stuck for hours**
