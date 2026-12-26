@@ -33,7 +33,8 @@ from pathlib import Path
 from .utils import CREATE_NO_WINDOW, ROOT, STATE_DIR, log, read_json, write_json
 
 _CACHE = STATE_DIR / "hardware.json"
-_SCAN_VERSION = 1          # bump to invalidate caches after changing probes
+_SCAN_VERSION = 2          # bump to invalidate caches after changing probes
+                           # 2: Intel Macs no longer report graphics memory
 
 
 def _run(cmd: list[str], timeout: float = 6.0) -> str:
@@ -141,19 +142,16 @@ def _gpu_macos(ram_total: float) -> tuple[str | None, float | None, bool]:
             if cards:
                 c = cards[0]
                 name = c.get("sppci_model") or c.get("_name")
-                raw = str(c.get("spdisplays_vram_shared")
-                          or c.get("spdisplays_vram") or "")
-                digits = "".join(ch for ch in raw if ch.isdigit())
-                if digits and not apple_silicon:
-                    mb = float(digits)
-                    gb = mb / 1024 if mb > 64 else mb
-                    return name, round(gb, 1), False
         except Exception:  # noqa: BLE001
             pass
     if apple_silicon:
         # Unified memory: the GPU can address most of system RAM, so model
         # sizing should use RAM, not a separate VRAM figure.
         return (name or "Apple Silicon GPU"), round(ram_total, 1), True
+    # Intel Macs: Ollama writes with the processor alone on these, whatever
+    # graphics card is fitted, so the card's memory says nothing about which
+    # writer will run. Counting it, a 14 GB Intel Mac whose graphics reported
+    # 64 GB was offered the 19 GB writer, which never finished loading.
     return name, None, False
 
 

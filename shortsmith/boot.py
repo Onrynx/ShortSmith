@@ -279,11 +279,28 @@ def _run() -> None:
 
 def start() -> None:
     """Kick off startup in the background. Safe to call more than once."""
-    if BOOT.get("stage") not in ("idle", "failed", "choose"):
-        return
-    BOOT.update(stage="checking", percent=0.0, ready=False, error=None,
-                reason=None, online=False)
+    with _lock:          # Try again and the look-again below can meet here
+        if BOOT.get("stage") not in ("idle", "failed", "choose"):
+            return
+        BOOT.update(stage="checking", percent=0.0, ready=False, error=None,
+                    reason=None, online=False)
     threading.Thread(target=_run, daemon=True).start()
+
+
+# While startup waits for a writer, it looks again now and then, so one
+# downloaded in the Ollama app (or anywhere else) moves it on without anyone
+# pressing Try again. The window asks for this state every few seconds.
+_LOOK = {"at": 0.0, "busy": False}
+
+
+def _look_again() -> None:
+    try:
+        if ((_get("/api/tags", timeout=2) or {}).get("models")
+                and BOOT.get("stage") == "choose" and BOOT.get("reason") == "no_model"):
+            log("info", "a writer was installed while the app waited; starting")
+            start()
+    finally:
+        _LOOK["busy"] = False
 
 
 def restart() -> None:
@@ -320,6 +337,12 @@ def restart() -> None:
 def state() -> dict:
     with _lock:
         s = dict(BOOT)
+        look = (s.get("stage") == "choose" and s.get("reason") == "no_model"
+                and not _LOOK["busy"] and time.time() - _LOOK["at"] > 5)
+        if look:
+            _LOOK.update(at=time.time(), busy=True)
+    if look:
+        threading.Thread(target=_look_again, daemon=True).start()
     s["warm_estimate"] = _warm_estimate()
     return s
 

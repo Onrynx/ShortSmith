@@ -6,8 +6,8 @@
    "size": 652
   },
   "CHANGELOG.md": {
-   "sha256": "e7e32e4440e6e0acd2b55eff975e868a6de7f15419fde2f522737d73d179ffc4",
-   "size": 31857
+   "sha256": "38fbcfa7f5d71ca7e844723556eef661a31848137a719ff4c6f43e20f4a0c06b",
+   "size": 32686
   },
   "COMPLIANCE.md": {
    "sha256": "81d19c5032d88ca40b0f87bb5d700222abbfefd0681956230779da7d9b014c79",
@@ -30,8 +30,8 @@
    "size": 9844
   },
   "app/index.html": {
-   "sha256": "89b223ec00f89497425a9418e849c78d9ebd96976da0cea60aa9819c788e3259",
-   "size": 119572
+   "sha256": "d585d1e8839a34c598a0e1a9009ed0a73e245b3c6ee16b8a3d9bbb74f70fda3d",
+   "size": 120229
   },
   "assets/backgrounds/README.txt": {
    "sha256": "f42e1d43e60fd499669f7ab8030aba1c4cd048146123858310fa2e65e997093a",
@@ -62,8 +62,8 @@
    "size": 2724
   },
   "shortsmith/boot.py": {
-   "sha256": "c24978b6aaa2b250cc143340dda113420e5635eeab34e0008f86c4f276ee3ae2",
-   "size": 13905
+   "sha256": "5b63ebc3a62574afb324395eb508201e8bb8ee41e4572f30afecdc9205ea7074",
+   "size": 14910
   },
   "shortsmith/clips.py": {
    "sha256": "09685ec5e2ffa1d91485ca6e1744c930a76f50d87f0261b4684482a24e3e2592",
@@ -106,8 +106,8 @@
    "size": 10841
   },
   "shortsmith/hardware.py": {
-   "sha256": "2a2358676884e503ace0672051144c97fe1fd7ff137013474109c6cd76368578",
-   "size": 13772
+   "sha256": "83b823dc29f6b4ad0ffb1744602d3d3d434f2a0bf34e82a96761704291b20ce0",
+   "size": 13768
   },
   "shortsmith/llm.py": {
    "sha256": "4ac465a23bde9fa909e60f2ea5c4bab26a16cb6d4f058524e01ea9b9ccfbbe49",
@@ -118,8 +118,8 @@
    "size": 7739
   },
   "shortsmith/model_profiles.py": {
-   "sha256": "b828a0f0434583c8f8404b9875bc20055cc4be785925f2b4b711dc9db5a79272",
-   "size": 11703
+   "sha256": "439ea7c73a093f72c79f8525e0c69d392f4cde3928a2e0c47e6a20ff8bfae773",
+   "size": 12109
   },
   "shortsmith/network.py": {
    "sha256": "5e2bef0f1526d31aeae1cf6e89a4f2761a079b51e8bd2149a41d144437667ff9",
@@ -243,6 +243,6 @@
   }
  },
  "manifest_version": 1,
- "total_bytes": 836287,
+ "total_bytes": 839180,
  "version": "2.4.10"
 }

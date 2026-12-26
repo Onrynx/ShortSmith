@@ -16,11 +16,13 @@ name: Mac video
 # to finish. That is a harder test than a real lid: while a Mac sleeps its
 # clocks stop too, while a frozen program's do not.
 #
-# Starts when the mac-check branch is pushed, or by hand.
+# Starts with every release tag (alongside the release build, which it does
+# not hold up), when the mac-check branch is pushed, or by hand.
 
 on:
   push:
     branches: ["mac-check"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:

@@ -14,10 +14,25 @@
 - After the computer has been asleep partway through, the In progress page
   says for how long, so a paused video doesn't look like a slow one.
 
+**Intel Macs are offered a writer they can run**
+- On Intel Macs the writer runs on the processor alone, whatever graphics
+  card is fitted, but the app counted the graphics card's memory as room for
+  it. One Intel Mac was offered the biggest writer, a 19 GB download, which
+  never finished loading. Intel Macs, and other computers whose graphics
+  can't help the writer, are now offered a small writer that finishes a
+  story in reasonable time. The bigger ones are still in Settings for anyone
+  happy to wait.
+
+**The first screen moves on by itself**
+- If you download a writer in the Ollama app while Shortsmith is asking how
+  to write your stories, it now notices within a few seconds and carries on.
+  Before, it waited for you to press Try again.
+
 **Tested on real Macs**
-- Every change is now tried on GitHub's Macs, Apple Silicon and Intel: one
-  real video from start to finish, with the same download you get, with the
-  lid closed for five minutes partway through.
+- Every release is now also tried on GitHub's Macs, Apple Silicon and Intel:
+  one real video from start to finish, with the same download you get, and
+  with the lid closed for five minutes partway through. The Intel problem
+  above was found this way.
 
 ## 2.4.9
 

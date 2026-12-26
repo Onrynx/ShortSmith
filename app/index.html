@@ -2274,12 +2274,22 @@ function paintBoot(b){
   $('#bootFill').style.width = (b.percent || 0) + '%';
   $('#bootNum').textContent = Math.round(b.percent || 0) + '%';
 }
+// While it shows the choice it keeps asking, more slowly: a writer downloaded
+// in the Ollama app, or chosen somewhere else, moves it on by itself. The
+// choice is painted again only when it changes, so a click on a card is never
+// lost to the screen being redrawn under it.
 async function pollBoot(){
+  clearTimeout(pollBoot.t);
+  let wait = 0;
   try{
     const b = await api('/api/boot');
-    paintBoot(b);
-    if(!b.ready && b.stage !== 'failed' && b.stage !== 'choose') setTimeout(pollBoot, 600);
-  }catch(e){ setTimeout(pollBoot, 1200); }
+    const key = b.stage + '|' + (b.message || '') + '|' + (b.error || '');
+    if(b.stage !== 'choose' || key !== pollBoot.key) paintBoot(b);
+    pollBoot.key = key;
+    if(!b.ready && b.stage !== 'failed') wait = b.stage === 'choose' ? 5000 : 600;
+  }catch(e){ wait = 1200; }
+  clearTimeout(pollBoot.t);        // two calls at once still leave one loop
+  if(wait) pollBoot.t = setTimeout(pollBoot, wait);
 }
 
 // The two buttons on the failed screen.
@@ -2316,6 +2326,7 @@ async function bootRetry(){
   BOOTSKIP = false;
   $('#boot').classList.add('on');
   paintBoot({stage:'checking', message:'Trying again…', percent:0});
+  pollBoot.key = '';          // whatever it says next, it is painted
   try{ await api('/api/boot/retry', {}); }catch(e){}
   pollBoot();
 }

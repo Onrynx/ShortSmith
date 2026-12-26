@@ -234,6 +234,7 @@ made_at = time.time()
 say("Make pressed")
 stages: dict[str, float] = {}
 frozen = False
+stuck_on_choice = False
 seen_lid = seen_asleep = ""
 speed = ""
 last_shot = 0.0
@@ -268,6 +269,10 @@ while True:
         words_before = int(m.group(1))
         text = shot("writing-before-the-lid-closes", read=True)
         note("While writing", text or live)
+        # The writer was chosen here, not in the window; the window has to
+        # notice by itself and move on, as it does for one downloaded in the
+        # Ollama app. Only judged when the screen could be read.
+        stuck_on_choice = "write your stories" in (text or "")
         pids = family()
         say(f"closing the lid: freezing {len(pids)} processes for {FREEZE}s")
         for p in pids:
@@ -328,6 +333,8 @@ if not seen_asleep:
     problems.append("the progress screen never said the computer had been asleep")
 if not seen_lid:
     problems.append("the keep-the-lid-open line never showed")
+if stuck_on_choice:
+    problems.append("the window stayed on the choose-a-writer screen after a writer was chosen")
 if problems:
     finish(False, "a video was made, but " + "; ".join(problems))
 finish(True, f"{video.name}, {video.stat().st_size / 1024 ** 2:.1f} MB, made in "

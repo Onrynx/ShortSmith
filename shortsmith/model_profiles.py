@@ -227,6 +227,12 @@ def recommend(hw: dict | None = None) -> dict:
     hw = hw or scan()
     options = catalog_for(hw)
     runnable = [o for o in options if o["runnable"]]
+    # On the processor alone (no graphics chip the writer can use) a 7-8B
+    # writer manages two or three words a second and a story takes hours; a
+    # 3B one writes about three times as fast. The bigger ones stay on the
+    # menu for anyone who would rather wait.
+    if not hw.get("unified_memory") and not hw.get("vram_gb"):
+        runnable = [o for o in runnable if o["params"] <= 3] or runnable
     # biggest that fits; falls back to the smallest if nothing does
     best = max(runnable, key=lambda o: o["params"]) if runnable else options[-1]
     return {
