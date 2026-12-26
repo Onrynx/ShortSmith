@@ -168,6 +168,13 @@ slowly, a note there says roughly how long the rest will take.
 of free memory or could not keep up. Close other apps (games, and browsers with
 many tabs) and try again, choose a smaller model in Settings, or write online.
 
+**On a laptop, keep the lid open while a video is being made.** Shortsmith stops
+the computer dozing off by itself, and the screen going dark is fine, but
+closing the lid always puts a laptop to sleep. Nothing is lost: the video waits,
+and carries on from where it was when you open the lid again. The In progress
+page says how long the computer was asleep, so a paused video doesn't look like
+a slow one.
+
 ---
 
 ## Updates

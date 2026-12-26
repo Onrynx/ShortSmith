@@ -24,7 +24,8 @@ import time
 from typing import Optional
 
 from .config import detect_free_ram_gb, detect_total_ram_gb
-from .utils import env, host_reachable, http_get_json, http_post_json, log
+from .utils import (awake_time, env, host_reachable, http_get_json, http_post_json,
+                    log, slept_seconds)
 from .writer import WriterUnavailable
 
 # Ranked preferences. First installed match wins.
@@ -225,6 +226,13 @@ def _model_loaded(base: str, model: str) -> Optional[bool]:
     return model in names or (":" not in model and f"{model}:latest" in names)
 
 
+class _Slept(Exception):
+    """The computer slept (a closed lid) while waiting for the writer.
+
+    Nothing went wrong: the time was not the writer's. The reply is asked for
+    again without counting as a failed try."""
+
+
 class _WentSilent(Exception):
     """It started writing, then stopped: worth one more try (see _ollama_chat)."""
 
@@ -288,14 +296,14 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
     slow_after = _limit("SHORTSMITH_WRITER_SLOW_AFTER", SLOW_AFTER)
     model = payload["model"]
     u = urllib.parse.urlsplit(base)
-    began = time.time()
+    began = awake_time()
     st = {"phase": "loading", "tokens": 0, "first": 0.0}
     stop = threading.Event()
 
     def ticker() -> None:
         checked = 0.0
         while not stop.wait(2.0):
-            now = time.time()
+            now = awake_time()
             # Before the first word: still loading the model, or reading?
             if st["phase"] != "writing" and now - checked >= 15:
                 checked = now
@@ -316,9 +324,12 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
                      body=json.dumps(payload).encode("utf-8"),
                      headers={"Content-Type": "application/json"})
         sock = conn.sock
+        asleep = slept_seconds()
         try:
             resp = conn.getresponse()
         except TimeoutError:
+            if slept_seconds() - asleep > 5:
+                raise _Slept() from None
             raise _not_ready(st["phase"], ready_s) from None
         if resp.status >= 400:
             said = resp.read(4000).decode("utf-8", "replace")
@@ -332,10 +343,15 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
         while True:
             if sock is not None:
                 sock.settimeout(stall_s if st["first"]
-                                else max(1.0, ready_s - (time.time() - began)))
+                                else max(1.0, ready_s - (awake_time() - began)))
+            asleep = slept_seconds()
             try:
                 line = resp.readline()
             except (TimeoutError, socket.timeout):
+                # A wait that ran out because the computer slept through it is
+                # not the writer going quiet.
+                if slept_seconds() - asleep > 5:
+                    raise _Slept() from None
                 if st["first"]:
                     raise _WentSilent(
                         "The writer stopped partway through and had not carried on "
@@ -354,7 +370,7 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
             msg = chunk.get("message") or {}
             piece = msg.get("content") or ""
             if piece or msg.get("thinking"):
-                now = time.time()
+                now = awake_time()
                 if not st["first"]:
                     st["first"], st["phase"] = now, "writing"
                 st["tokens"] += 1
@@ -373,7 +389,7 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
                 n = int(chunk.get("eval_count") or st["tokens"])
                 secs = float(chunk.get("eval_duration") or 0) / 1e9
                 if secs <= 0 and st["first"]:
-                    secs = time.time() - st["first"]
+                    secs = awake_time() - st["first"]
                 STATS["calls"] += 1
                 STATS["tokens"] += n
                 STATS["writing_s"] += secs
@@ -398,9 +414,21 @@ def _ollama_chat(base: str, payload: dict, writing_limit: float) -> str:
     """
     model = payload["model"]
     ready = None
-    for attempt in (1, 2):
+    attempt = naps = 0
+    while attempt < 2:
+        attempt += 1
         try:
             return _stream_reply(base, payload, writing_limit, ready)
+        except _Slept:
+            naps += 1
+            if naps > 20:
+                raise WriterStalled(
+                    "The computer kept going to sleep while the writer was working, "
+                    "so this story was stopped. Keep the lid open until the video is "
+                    "finished.") from None
+            log("info", "the computer was asleep while the writer worked; asking again")
+            attempt -= 1
+            continue
         except _WentSilent as quiet:
             if attempt == 2:
                 raise WriterStalled(str(quiet)) from None
@@ -474,7 +502,7 @@ def complete(system: str, user: str, model_info: dict,
             payload["think"] = False  # thinking mode is 10x slower; not needed here
         base = model_info["base_url"]
         writing_limit = max(float(timeout or 0), 600.0)
-        began = time.time()
+        began = awake_time()
         try:
             try:
                 return _ollama_chat(base, payload, writing_limit)
@@ -484,7 +512,7 @@ def complete(system: str, user: str, model_info: dict,
                 # An Ollama too old to take a shape refuses at once. Anything
                 # that took longer than that failed for another reason, and
                 # asking again would only double the wait.
-                if not schema or time.time() - began > 20:
+                if not schema or awake_time() - began > 20:
                     raise
                 payload["format"] = "json"
                 return _ollama_chat(base, payload, writing_limit)

@@ -171,6 +171,43 @@ def _gpu_linux() -> tuple[str | None, float | None]:
 # --------------------------------------------------------------------------- #
 # Scan
 # --------------------------------------------------------------------------- #
+_BATTERY: list = []
+
+
+def has_battery() -> bool:
+    """Is this a laptop? Judged by whether it has a battery; asked once.
+
+    Used to tell people to keep the lid open while a video is being made: the
+    app can stop a laptop dozing off, but nothing stops a closed lid.
+    SHORTSMITH_LAPTOP=1 or 0 overrides it, for testing on machines without one.
+    """
+    forced = os.environ.get("SHORTSMITH_LAPTOP", "").strip()
+    if forced in ("0", "1"):
+        return forced == "1"
+    if _BATTERY:
+        return _BATTERY[0]
+    found = False
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _Power(ctypes.Structure):
+                _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte),
+                            ("percent", ctypes.c_ubyte), ("saver", ctypes.c_ubyte),
+                            ("left", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+            ps = _Power()
+            if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(ps)):
+                found = ps.flag not in (128, 255)       # 128: no battery; 255: unknown
+        elif sys.platform == "darwin":
+            found = "InternalBattery" in _run(["/usr/bin/pmset", "-g", "batt"])
+        else:
+            found = any(Path("/sys/class/power_supply").glob("BAT*"))
+    except Exception:  # noqa: BLE001 -- not knowing means no note, nothing worse
+        found = False
+    _BATTERY.append(found)
+    return found
+
+
 def _platform_key() -> str:
     """Enough of this machine's identity to notice it is a different one."""
     return f"{platform.system()}|{platform.machine()}|{platform.node()}"

@@ -955,6 +955,8 @@ function renderProgress(r){
   // What the writer is doing this moment: a reply can take minutes on a
   // slow computer, and a line that moves is how slow looks different from stuck.
   if(r.live) h += '<div class="muted" style="margin-top:10px">'+esc(r.live)+'</div>';
+  if(r.asleep_note) h += '<div class="muted" style="margin-top:6px">'+esc(r.asleep_note)+'</div>';
+  if(r.lid_note) h += '<div class="muted" style="margin-top:6px">'+esc(r.lid_note)+'</div>';
   if(r.slow_note) h += '<div class="live" style="border-left-color:var(--accent2);margin-top:12px">'
       + '<div class="lbl">Slow computer</div><div class="quote">'+esc(r.slow_note)+'</div></div>';
   $('#pLive').innerHTML = h;

@@ -67,6 +67,8 @@ class PipelineState(TypedDict, total=False):
     fallbacks: list              # human-readable fallback notes
     errors: list
     started_at: str
+    slow_note: str               # shown under the progress on a slow writer
+    asleep_at_start: float       # sleep-clock reading when the render began
 
 
 def new_run_state(channel: str, channel_cfg: dict, lane: str, *,

@@ -1,0 +1,136 @@
+name: Mac video
+
+# One real video, start to finish, on a real Mac: the download exactly as a
+# release builds it, Ollama installed the way a person installs it, the
+# writer the app itself recommends, and Make pressed through the same
+# requests the app's own page sends. The video, pictures of the progress
+# screen and the timings are attached to the run.
+#
+# GitHub's Apple Silicon Macs have 7 GB of memory, 3 cores and no graphics
+# chip the writer can use, so it writes on the processor alone: a weaker
+# machine than any Apple Silicon Mac a person owns. If a video finishes here,
+# it finishes on an 8 GB MacBook Air. The Intel Mac covers the older ones.
+#
+# Partway through writing, everything (the app, the writer, Ollama) is frozen
+# for five minutes, the way a closed lid freezes it, and the video still has
+# to finish. That is a harder test than a real lid: while a Mac sleeps its
+# clocks stop too, while a frozen program's do not.
+#
+# Starts when the mac-check branch is pushed, or by hand.
+
+on:
+  push:
+    branches: ["mac-check"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-video-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  video:
+    name: Real video, ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            label: Apple Silicon
+            slug: apple-silicon
+          - os: macos-15-intel
+            label: Intel
+            slug: intel
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Python for the build script
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.13"
+
+      - name: Describe the machine
+        shell: bash
+        run: |
+          sw_vers
+          echo "chip: $(sysctl -n machdep.cpu.brand_string)  ($(uname -m))"
+          echo "memory: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB   cores: $(sysctl -n hw.ncpu)"
+
+      - name: Build the download, exactly as a release does
+        shell: bash
+        run: |
+          python scripts/make_manifest.py
+          python scripts/build_bundle.py --zip
+          ls -la build/Shortsmith | head -20
+
+      - name: Install Ollama the way a person does
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          if curl -fsSL --retry 3 -o Ollama-darwin.zip https://ollama.com/download/Ollama-darwin.zip \
+              && ditto -x -k Ollama-darwin.zip /Applications; then
+            echo "installed the Ollama app from ollama.com"
+          fi
+          if [ ! -x /Applications/Ollama.app/Contents/Resources/ollama ]; then
+            echo "the Ollama app download did not work here; using Homebrew instead"
+            brew install ollama
+          fi
+          (/Applications/Ollama.app/Contents/Resources/ollama --version 2>/dev/null || ollama --version) | head -2
+
+      - name: Teach it to read the screen
+        shell: bash
+        run: |
+          set +e
+          cat > /tmp/readscreen.swift <<'SWIFT'
+          // Hands a screenshot to the recogniser that is already part of
+          // macOS and prints what it says. No network, no install, nothing
+          // to trust -- Vision ships with the system.
+          import Foundation
+          import Vision
+          import AppKit
+
+          let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ""
+          guard let image = NSImage(contentsOfFile: path),
+                let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+          else {
+              print("could not open \(path)")
+              exit(0)
+          }
+          let request = VNRecognizeTextRequest()
+          request.recognitionLevel = .accurate
+          request.usesLanguageCorrection = false
+          try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
+          let lines = (request.results ?? []).compactMap {
+              $0.topCandidates(1).first?.string
+          }
+          print(lines.isEmpty ? "(nothing legible on screen)"
+                              : lines.joined(separator: " | "))
+          SWIFT
+          if swiftc -O -o /tmp/readscreen /tmp/readscreen.swift 2>/tmp/swift.log; then
+            echo "the screen reader is built"
+          else
+            echo "could not build the screen reader; pictures only:"
+            sed 's/^/    /' /tmp/swift.log
+          fi
+
+      - name: Make a real video
+        shell: bash
+        env:
+          FREEZE_SECONDS: "300"
+          RENDER_LIMIT_MIN: "240"
+        run: python .github/scripts/real_video.py build/Shortsmith report
+
+      - name: Keep what it made
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: real-video-${{ matrix.slug }}
+          path: report/
+          retention-days: 14
+          if-no-files-found: warn

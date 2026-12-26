@@ -188,7 +188,9 @@ def run_pipeline(state: PipelineState) -> PipelineState:
            f"starting {'MOCK ' if state.get('mock') else ''}run {state['run_id']} "
            f"(engine={'langgraph' if use_lg else 'lite'})", push=False)
     from . import llm
+    from .utils import slept_seconds
     llm.reset_run()
+    state["asleep_at_start"] = slept_seconds()    # also starts the sleep-aware clock
     awake.hold()
     try:
         if use_lg:

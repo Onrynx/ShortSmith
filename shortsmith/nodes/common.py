@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 
 from ..notify import notify
-from ..utils import log, write_status
+from ..utils import log, slept_seconds, write_status
 
 STAGES = ["script", "voice", "canvas", "cutter", "herald"]
 
@@ -35,6 +35,7 @@ def progress(state: dict, stage: str, message: str, pct: float | None = None,
     }
     if state.get("slow_note"):
         data["slow_note"] = state["slow_note"]
+    data.update(_asleep(state))
     if extra:
         data.update(extra)
     lane = state.get("lane", "?")
@@ -61,9 +62,26 @@ def live(state: dict, text: str) -> None:
         with _LOCK:
             data = _LAST.get(lane)
             if data is not None:
-                write_status(lane, {**data, "live": text})
+                write_status(lane, {**data, "live": text, **_asleep(state)})
     except Exception:  # noqa: BLE001 — a status line must never stop a render
         pass
+
+
+def _asleep(state: dict) -> dict:
+    """A line for the progress screen once the computer has slept mid-video.
+
+    Otherwise a video that paused for an hour under a closed lid just looks
+    like one that took an hour."""
+    try:
+        gone = slept_seconds() - float(state.get("asleep_at_start") or 0.0)
+    except Exception:  # noqa: BLE001
+        return {}
+    if gone < 60:
+        return {}
+    n = max(1, round(gone / 60))
+    return {"asleep_note": f"The computer was asleep for {n} minute{'' if n == 1 else 's'} "
+                           "while this was being made. It paused, and carried on when "
+                           "it woke."}
 
 
 def add_fallback(state: dict, stage: str, note: str) -> None:

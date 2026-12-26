@@ -275,6 +275,64 @@ def http_post_json(url: str, payload: dict, headers: dict | None = None,
             return body
 
 
+# --------------------------------------------------------------------------- #
+# A clock that stops while the computer sleeps
+# --------------------------------------------------------------------------- #
+# Every patience limit used to be measured on the wall clock, and the wall
+# clock keeps going while a laptop sleeps. Close the lid during step 1, open it
+# an hour later, and the writer had apparently managed 300 words in an hour:
+# "too slow", and the video stopped. The same hour looked like a stuck encode
+# at step 4 and a dead download. The limits now use this clock instead, which
+# leaves out the time the computer was asleep or this program was frozen.
+#
+# A thread looks at the wall clock every second. A look that comes far later
+# than a second can only mean nothing here was running in between, so that
+# time is set aside. Whoever looks first after waking does the setting aside,
+# so a limit checked the moment the computer wakes already leaves it out.
+_AWAKE_GAP = 30.0
+_awake = {"last": None, "offset": 0.0, "asleep": 0.0, "ticker": False}
+_awake_lock = None
+
+
+def awake_time() -> float:
+    """Seconds on a clock that does not move while the computer sleeps."""
+    global _awake_lock
+    import threading
+    if _awake_lock is None:
+        _awake_lock = threading.Lock()
+    now = time.time()
+    with _awake_lock:
+        if not _awake["ticker"]:
+            _awake["ticker"] = True
+            threading.Thread(target=_awake_ticker, daemon=True,
+                             name="awake-clock").start()
+        last = _awake["last"]
+        if last is not None:
+            gap = now - last
+            if gap > _AWAKE_GAP:            # asleep, or frozen: not working time
+                _awake["offset"] += gap - 1.0
+                _awake["asleep"] += gap - 1.0
+            elif gap < 0:                   # the clock was set back: hold still
+                _awake["offset"] += gap
+        _awake["last"] = now
+        return now - _awake["offset"]
+
+
+def slept_seconds() -> float:
+    """How long this program has been asleep or frozen since it started."""
+    awake_time()
+    return _awake["asleep"]
+
+
+def _awake_ticker() -> None:
+    while True:
+        time.sleep(1.0)
+        try:
+            awake_time()
+        except Exception:  # noqa: BLE001 -- a clock must never take anything down
+            pass
+
+
 PULL_SILENCE = 180      # seconds with no word from Ollama at all
 PULL_NO_GAIN = 600      # seconds of messages, but no more of the model arriving
 
@@ -301,7 +359,7 @@ def ollama_pull(base: str, model: str, on_message: Callable[[dict], None]) -> No
         f"{base}/api/pull", data=json.dumps({"model": model, "stream": True}).encode(),
         headers={"Content-Type": "application/json"})
     most: dict = {}
-    gained_at = time.time()
+    gained_at = awake_time()
     try:
         with urllib.request.urlopen(req, timeout=silence) as resp:
             for raw in resp:
@@ -317,8 +375,8 @@ def ollama_pull(base: str, model: str, on_message: Callable[[dict], None]) -> No
                 key = msg.get("digest") or msg.get("status") or ""
                 if done > most.get(key, 0):
                     most[key] = done
-                    gained_at = time.time()
-                if msg.get("total") and time.time() - gained_at > no_gain:
+                    gained_at = awake_time()
+                if msg.get("total") and awake_time() - gained_at > no_gain:
                     raise stalled
                 on_message(msg)
     except TimeoutError:
@@ -660,7 +718,7 @@ def run_ffmpeg_watched(args: list[str], cwd: Optional[Path | str] = None,
     except FileNotFoundError:
         return False, "ffmpeg not found on PATH"
     errors: list[str] = []
-    st = {"at": 0.0, "moved": time.time()}
+    st = {"at": 0.0, "moved": awake_time()}
 
     def read_errors() -> None:
         for line in proc.stderr:
@@ -677,7 +735,7 @@ def run_ffmpeg_watched(args: list[str], cwd: Optional[Path | str] = None,
             except ValueError:
                 continue
             if at > st["at"]:
-                st["at"], st["moved"] = at, time.time()
+                st["at"], st["moved"] = at, awake_time()
                 if on_progress and seconds:
                     try:
                         on_progress(min(99.0, at / seconds * 100))
@@ -687,11 +745,11 @@ def run_ffmpeg_watched(args: list[str], cwd: Optional[Path | str] = None,
     readers = [threading.Thread(target=f, daemon=True) for f in (read_errors, read_progress)]
     for t in readers:
         t.start()
-    began = time.time()
+    began = awake_time()
     stopped = ""
     while proc.poll() is None:
         time.sleep(0.5)
-        now = time.time()
+        now = awake_time()
         took = now - began
         if now - st["moved"] > stall:
             stopped = "ffmpeg stopped making progress"
@@ -708,7 +766,7 @@ def run_ffmpeg_watched(args: list[str], cwd: Optional[Path | str] = None,
         t.join(timeout=5)
     tail = "".join(errors).strip()
     if stopped:
-        log("warn", f"{stopped} after {time.time() - began:.0f}s: {tail[-300:]}")
+        log("warn", f"{stopped} after {awake_time() - began:.0f}s: {tail[-300:]}")
         return False, stopped
     if proc.returncode != 0:
         log("warn", f"ffmpeg rc={proc.returncode}: {tail[-500:]}")

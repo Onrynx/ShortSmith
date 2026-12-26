@@ -6,16 +6,16 @@
    "size": 652
   },
   "CHANGELOG.md": {
-   "sha256": "57208e9f52317932cff3d128c2f178d69066f5bda04d55e8b6c95db67342303d",
-   "size": 30841
+   "sha256": "e7e32e4440e6e0acd2b55eff975e868a6de7f15419fde2f522737d73d179ffc4",
+   "size": 31857
   },
   "COMPLIANCE.md": {
    "sha256": "81d19c5032d88ca40b0f87bb5d700222abbfefd0681956230779da7d9b014c79",
    "size": 3652
   },
   "README.md": {
-   "sha256": "7ee1b6b0eb0bb7c8c65e0d6d143e42a0d3115e8f8c1fed0d96318a40c4f6d3fa",
-   "size": 14093
+   "sha256": "66c68565aa5cc10b4c4208cf842f32919783f8999e7fac7188011060a684f82a",
+   "size": 14507
   },
   "app/icon.icns": {
    "sha256": "76cad7283bcb0fdc20c74d5840eed6672842d591c0f063efe175a1fa288bdc09",
@@ -30,8 +30,8 @@
    "size": 9844
   },
   "app/index.html": {
-   "sha256": "30f38370252efd8f1fb9d902c51cd7cf65eec71c8da412c46a183615acfd8b9e",
-   "size": 116989
+   "sha256": "89b223ec00f89497425a9418e849c78d9ebd96976da0cea60aa9819c788e3259",
+   "size": 119572
   },
   "assets/backgrounds/README.txt": {
    "sha256": "f42e1d43e60fd499669f7ab8030aba1c4cd048146123858310fa2e65e997093a",
@@ -50,8 +50,8 @@
    "size": 5889
   },
   "shortsmith/__init__.py": {
-   "sha256": "b473b8979ca0f0bdcfc38a8c800a38a4d97b63765a2328f4595482732a114c52",
-   "size": 925
+   "sha256": "572cabb5e0572e3ec8a6d1993e6410d7d7f94f472bcf9e900d6f297ace25a0a3",
+   "size": 926
   },
   "shortsmith/app.py": {
    "sha256": "25b80ca314c84cb443a67b24297e8aa378661ccbf282c3ba1f494cdbcf2aed4a",
@@ -86,8 +86,8 @@
    "size": 64
   },
   "shortsmith/crews/story_crew.py": {
-   "sha256": "e1c56215ee9e485c3da5461b0482a551e73e09ce188f24c82413eddb2ef9b183",
-   "size": 43065
+   "sha256": "7adc0eb057395ca5e237d48ccc4ec26244aa06f001f240d4238745ece7943b9b",
+   "size": 43080
   },
   "shortsmith/factcheck.py": {
    "sha256": "a4f98267a5d9ff7292032aea8690325c5ca6c693ec480ebecf1da12320badbc9",
@@ -102,16 +102,16 @@
    "size": 11617
   },
   "shortsmith/graph.py": {
-   "sha256": "4833ba58766d11a68fde42bc5e37d46c5c14477522119c75650a002b765bf0be",
-   "size": 10716
+   "sha256": "78617ca7f66610a3683ca89f07321c6ff72320bd42a5046e4e0d25cbf1c1d3a9",
+   "size": 10841
   },
   "shortsmith/hardware.py": {
-   "sha256": "281dc7dc2d527d735998d6f484a0fe5c4c968a26e8525e7c6ba9fb5096f83cc5",
-   "size": 12300
+   "sha256": "2a2358676884e503ace0672051144c97fe1fd7ff137013474109c6cd76368578",
+   "size": 13772
   },
   "shortsmith/llm.py": {
-   "sha256": "1195a3bfb44ff836a15342aa9a692128b40f973d31051e4543d42121d390db9d",
-   "size": 22850
+   "sha256": "4ac465a23bde9fa909e60f2ea5c4bab26a16cb6d4f058524e01ea9b9ccfbbe49",
+   "size": 24032
   },
   "shortsmith/metadata.py": {
    "sha256": "3b0f167093ff5a2e55fdbacac392d6c10189fabf3ce6a175bc856a0140d10498",
@@ -134,8 +134,8 @@
    "size": 3951
   },
   "shortsmith/nodes/common.py": {
-   "sha256": "deda9b60bd6c3725aad12512698d9a959f3e57530e3f344125e29ad089eb7972",
-   "size": 3009
+   "sha256": "feb121af2799809126abf22cd9bf65d33cdae41ac3b53dd302e9b28e9bdcea1e",
+   "size": 3747
   },
   "shortsmith/nodes/cutter.py": {
    "sha256": "fbdec1592afc036c19c41e7dd7fbacdacdddd5388b17456a87de98eb9e02cbe4",
@@ -206,8 +206,8 @@
    "size": 9640
   },
   "shortsmith/state.py": {
-   "sha256": "7b4de77d4d25b098dcb7f849642a869e94944de33f33cc8efef745dc5df378ab",
-   "size": 3959
+   "sha256": "fa430af948041bdd67c570c358e7bbaac3a85d0830d555059f722c2795523b7f",
+   "size": 4226
   },
   "shortsmith/story_doctrine.py": {
    "sha256": "9ac829211fed0b80b648a51a055833ba043eebd602565620d2e1e060b4b4550b",
@@ -230,12 +230,12 @@
    "size": 24127
   },
   "shortsmith/utils.py": {
-   "sha256": "7930fc6b5bd02c5a42e5ff47b4d548c1dcadd7ba81f6c7b908a7fced9689c767",
-   "size": 30438
+   "sha256": "3f584dcd29eb85aab57280cada29b26c18e5d71608a74a72fa01b8dad1564a18",
+   "size": 32850
   },
   "shortsmith/webapp.py": {
-   "sha256": "376e3ef4f65e7174ffc145bd70f12617e1488349ed4cddafaca5237c81e68aa5",
-   "size": 58474
+   "sha256": "d5b4b63b1df8a78eee969bf455559f9034c733f6fb4bfa7b41fdb6a23560df09",
+   "size": 59206
   },
   "shortsmith/writer.py": {
    "sha256": "ea03866fa75e7048ae91561ba843351d50f5fb527c4b76dbf215a49edca8dfd1",
@@ -243,6 +243,6 @@
   }
  },
  "manifest_version": 1,
- "total_bytes": 825330,
- "version": "2.4.9"
+ "total_bytes": 836287,
+ "version": "2.4.10"
 }

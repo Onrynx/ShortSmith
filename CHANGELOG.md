@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.4.10
+
+**Closing the lid no longer stops a video**
+- Closing a laptop's lid while a video was being made could stop it when the
+  lid was opened again. To the app, the writer had apparently taken an hour
+  over a few hundred words, so the video stopped with "This computer is
+  writing too slowly". The same pause looked like a stuck encode at step 4,
+  which was then started again from the beginning. Shortsmith now leaves out
+  the time the computer was asleep, so the video simply carries on.
+- On a laptop, the In progress page now says to keep the lid open until the
+  video is finished. The screen going dark is fine.
+- After the computer has been asleep partway through, the In progress page
+  says for how long, so a paused video doesn't look like a slow one.
+
+**Tested on real Macs**
+- Every change is now tried on GitHub's Macs, Apple Silicon and Intel: one
+  real video from start to finish, with the same download you get, with the
+  lid closed for five minutes partway through.
+
 ## 2.4.9
 
 **More places that could hang or fail, found and fixed**

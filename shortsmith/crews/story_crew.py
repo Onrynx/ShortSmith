@@ -32,7 +32,7 @@ from ..story_doctrine import DOCTRINE, FACTUAL_CRAFT, violations
 from ..timing import (estimate_seconds, load_calibration, plan_revisions,
                       scene_seconds, words_for_seconds, wpm_for)
 from .. import story_memory
-from ..utils import log
+from ..utils import awake_time, log
 
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
 os.environ.setdefault("OTEL_SDK_DISABLED", "true")
@@ -562,7 +562,7 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
     from ..llm import writing_speed
     from ..story_planner import build_plan
 
-    began = time.time()
+    began = awake_time()
 
     def step(text: str) -> None:
         if on_step:
@@ -609,7 +609,7 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
     # Only stage that re-reads the whole draft: catches contradictions
     # between distant scenes and characters the plan never had.
     from ..continuity import continuity_pass
-    if time.time() < budget:
+    if awake_time() < budget:
         step("reading the whole story through for mistakes")
         script = continuity_pass(script, plan, model_info, t["llm_timeout"],
                                  always=t.get("always_continuity", False))
@@ -626,7 +626,7 @@ def generate_script(cfg: dict, topic: str, hero_budget: tuple[int, int],
     if slow:
         log("info", f"writing at {speed:.1f} tokens a second: one length-fit round")
     for attempt in range(rounds):
-        if attempt and time.time() >= budget:
+        if attempt and awake_time() >= budget:
             log("info", "length fitting stopped: the story has already taken half an hour")
             break
         scenes = script.get("scenes") or []

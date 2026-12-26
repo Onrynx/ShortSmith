@@ -111,6 +111,22 @@ def _host_is_loopback(value: str) -> bool:
     return host.lower() in _LOOPBACK
 
 
+LID_NOTE = ("Keep the lid open until the video is finished. The screen going dark "
+            "is fine, but a closed lid puts the computer to sleep, and the video "
+            "waits until it wakes.")
+
+
+def _lid_note() -> str | None:
+    """On a laptop, while a video is being made: the one thing the app cannot
+    prevent. It keeps the computer from dozing off, but a closed lid always
+    sleeps it."""
+    try:
+        from .hardware import has_battery
+        return LID_NOTE if has_battery() else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def render_state() -> dict:
     """Current render, in the shape the progress screen wants."""
     control.render_in_progress()        # notices a render that died, and says so
@@ -145,6 +161,8 @@ def render_state() -> dict:
         "opening": st.get("opening"),
         "live": st.get("live") if phase == "running" else None,
         "slow_note": st.get("slow_note") if phase == "running" else None,
+        "asleep_note": st.get("asleep_note") if phase == "running" else None,
+        "lid_note": _lid_note() if phase == "running" else None,
         "run_id": st.get("run_id"),
     }
 
