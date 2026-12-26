@@ -36,6 +36,15 @@
   One Intel Mac was offered the biggest writer, a 19 GB download, which never
   finished loading. That no longer happens.
 
+**One bad reply no longer loses the whole story**
+- Small writers now and then garble a reply. When that happened partway
+  through, the story stopped there, and the half-written story was polished
+  for another twenty minutes before being thrown away. Now that part of the
+  story is simply asked for again, a little at a time, and the story is
+  finished.
+- If a writer really can't finish a story, Shortsmith says so straight away,
+  in plain words, instead of after the polishing.
+
 **The first screen moves on by itself**
 - If you download a writer in the Ollama app while Shortsmith is asking how
   to write your stories, it now notices within a few seconds and carries on.
@@ -45,7 +54,7 @@
 - Every release is now also tried on GitHub's Macs, Apple Silicon and Intel:
   one real video from start to finish, with the same download you get, and
   with the lid closed for five minutes partway through. The Intel problem
-  above was found this way.
+  and the lost story above were found this way.
 
 ## 2.4.9
 

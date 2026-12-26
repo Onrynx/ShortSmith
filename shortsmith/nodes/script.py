@@ -17,8 +17,8 @@ from ..crews.story_crew import generate_script, mock_script
 from ..writer import WriterUnavailable
 from .. import llm
 from ..llm import select_model
-from ..schema import (clamp_heroes, ensure_disclosure, normalize_script,
-                      validate_script)
+from ..schema import (clamp_heroes, ensure_disclosure, fewest_scenes,
+                      normalize_script, validate_script)
 from ..utils import log
 from .common import add_fallback, live, progress
 
@@ -142,7 +142,7 @@ def node_script(state: dict) -> dict:
             # later, so the count is not what decides whether it is usable.
             have = len(script_raw.get("scenes") or [])
             floor = t["scene_lo"]
-            if have >= max(3, floor // 2):
+            if have >= fewest_scenes(floor):
                 floor = min(floor, have)
             script = _finalize(script_raw, hero_budget, (floor, t["scene_hi"]))
             source = "plan"

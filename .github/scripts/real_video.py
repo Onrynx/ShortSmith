@@ -73,6 +73,20 @@ def finish(ok: bool, why: str = "") -> None:
     sys.exit(0 if ok else 1)
 
 
+def render_warnings(limit: int = 8) -> str:
+    """The render's own warnings, for a failure. Its log is in the report,
+    which needs a GitHub sign-in to download; a notice does not."""
+    try:
+        logs = sorted((APP / ".shortsmith_state" / "runs").glob("*.log"),
+                      key=lambda f: f.stat().st_mtime)
+        lines = logs[-1].read_text(encoding="utf-8", errors="replace").splitlines()
+    except Exception:  # noqa: BLE001
+        return ""
+    keep = [ln.strip() for ln in lines
+            if "\U0001f7e1" in ln or "\U0001f534" in ln or "Error" in ln]
+    return " | ".join(keep[-limit:])
+
+
 def shot(name: str, read: bool = False) -> str:
     """A picture of the whole screen; read aloud by macOS's own text reader."""
     path = OUT / f"{len(list(OUT.glob('*.png'))) + 1:02d}-{name}.png"
@@ -293,6 +307,9 @@ while True:
         after = api("/api/state", timeout=60).get("render") or {}
         if after.get("phase") == "failed":
             shot("after-the-lid-opened")
+            warned = render_warnings()
+            if warned:
+                note("What the app warned about", warned)
             finish(False, f"after the lid opened, the video stopped: {after.get('message')}")
         text = shot("after-the-lid-opened", read=True)
         note("After the lid opened", text or (after.get("live") or after.get("message") or ""))
@@ -302,6 +319,9 @@ while True:
         api("/api/gate", {"run_id": rs.get("run_id"), "action": "go"})
     elif phase == "failed":
         shot("failed")
+        warned = render_warnings()
+        if warned:
+            note("What the app warned about", warned)
         finish(False, f"step {rs.get('step')} ({rs.get('label')}): {rs.get('message')}")
     elif phase == "done":
         break

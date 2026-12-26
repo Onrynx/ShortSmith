@@ -33,9 +33,10 @@ _MIN_WRITTEN = 8            # replies shorter than this say little about speed
 _MIN_READ = 64
 WORDS_PER_TOKEN = 0.75
 # What one story costs, in tokens, until this computer has written one: the
-# instructions and the story so far are read many times over, and the story
-# is written about twice (the draft, then the fixes and the length fitting).
-DEFAULT_STORY = {"read": 40000.0, "written": 5000.0}
+# instructions and the story so far are read many times over, and the plan,
+# the draft, the fixes and the length fitting are all written. Measured on a
+# real Mac with Llama 3.2 3B: about 23,000 read and 7,000 written.
+DEFAULT_STORY = {"read": 25000.0, "written": 7000.0}
 GOOD_MINUTES = 15           # a story written in this long is comfortable
 SLOW_MINUTES = 40           # past this, a quicker writer is the better choice
 

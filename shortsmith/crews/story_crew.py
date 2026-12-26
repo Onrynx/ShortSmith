@@ -32,7 +32,12 @@ from ..story_doctrine import DOCTRINE, FACTUAL_CRAFT, violations
 from ..timing import (estimate_seconds, load_calibration, plan_revisions,
                       scene_seconds, words_for_seconds, wpm_for)
 from .. import story_memory
+from ..schema import fewest_scenes
 from ..utils import awake_time, log
+
+# Failed or empty replies tolerated while writing one draft. Each failure asks
+# for the same beats again, one at a time; this many ends the draft.
+MISS_LIMIT = 4
 
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
 os.environ.setdefault("OTEL_SDK_DISABLED", "true")
@@ -303,11 +308,16 @@ named character the plan never mentioned.{visual_rule}"""
     # for sixteen, got ten, spent two hours on continuity and length fixes,
     # and was then thrown away for having too few scenes. Now the missing
     # beats are simply asked for again.
-    start, calls = 0, 0
-    max_calls = -(-len(beats) // CHUNK) + 4
-    while start < len(beats) and calls < max_calls:
-        calls += 1
-        group = beats[start:start + CHUNK]
+    #
+    # A reply that failed outright -- garbled, or stuck writing blank space,
+    # both things a small writer does now and then -- used to end the draft
+    # on the spot. On a real Intel Mac that left four of ten beats written,
+    # followed by twenty minutes of polishing a story that was then thrown
+    # away. Now the same beats are asked for again, one at a time, which a
+    # small writer does reliably; only a writer that keeps failing ends it.
+    start, misses, ask = 0, 0, CHUNK
+    while start < len(beats) and misses < MISS_LIMIT:
+        group = beats[start:start + ask]
         if scenes:
             so_far = "\n".join(f"{i+1}. {s.get('narration','')}"
                                for i, s in enumerate(scenes))
@@ -338,15 +348,19 @@ named character the plan never mentioned.{visual_rule}"""
         except WriterUnavailable:
             raise
         except Exception as exc:  # noqa: BLE001
-            log("warn", f"beat chunk {start//CHUNK + 1} failed ({exc})")
-            break
+            misses, ask = misses + 1, 1
+            log("warn", f"beats {start+1}-{start+len(group)} failed ({exc}); "
+                        "asking again, one beat at a time")
+            continue
 
         if not meta:
             meta = {k: part.get(k) for k in ("title", "description", "tags")}
         got = [s for s in (part.get("scenes") or [])
                if isinstance(s, dict) and str(s.get("narration", "")).strip()]
         if not got:
-            log("warn", f"beat chunk {start//CHUNK + 1} returned no scenes")
+            misses, ask = misses + 1, 1
+            log("warn", f"beats {start+1}-{start+len(group)} came back empty; "
+                        "asking again, one beat at a time")
             continue
         # Carry the plan's purpose + visual onto the written scene so later
         # stages (timing, revision, canvas) still know what each scene is FOR.
@@ -373,9 +387,17 @@ named character the plan never mentioned.{visual_rule}"""
             except Exception:  # noqa: BLE001
                 pass
         start += len(took)
+        ask = CHUNK
 
     if not scenes:
         raise ValueError("writer produced no scenes")
+    if start < len(beats):
+        log("warn", f"the draft stopped at {len(scenes)} of {len(beats)} beats")
+        if len(scenes) < fewest_scenes(t["scene_lo"]):
+            # Said now, not after half an hour of polishing a story that
+            # cannot be used.
+            raise ValueError(f"the writer stopped partway through the story: "
+                             f"{len(scenes)} of {len(beats)} parts written")
 
     data = {**meta, "scenes": scenes}
     if not data.get("title"):

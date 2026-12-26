@@ -27,6 +27,16 @@ DISCLOSURE_LINE = "This video contains AI-generated narration and imagery."
 
 MIN_SCENES = 8
 MAX_SCENES = 15
+
+
+def fewest_scenes(scene_lo: int) -> int:
+    """The fewest scenes a written story may have and still be used.
+
+    A story a scene or two short of the plan is still a story; one that
+    stopped halfway is not, and must not be polished or rendered."""
+    return max(3, int(scene_lo) // 2)
+
+
 MIN_TAGS = 8
 MAX_TAGS = 12
 MAX_TITLE = 70

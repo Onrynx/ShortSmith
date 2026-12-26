@@ -6,8 +6,8 @@
    "size": 652
   },
   "CHANGELOG.md": {
-   "sha256": "4607b56c0feb8c2f8f3e8c32a9c38313225dcdd3ae324301b0ed1fc422d112e8",
-   "size": 33630
+   "sha256": "f5e27eed96825923345f7828b5b0cf1c1c9362d80b39ff52d47d286d72d1643f",
+   "size": 34145
   },
   "COMPLIANCE.md": {
    "sha256": "81d19c5032d88ca40b0f87bb5d700222abbfefd0681956230779da7d9b014c79",
@@ -86,8 +86,8 @@
    "size": 64
   },
   "shortsmith/crews/story_crew.py": {
-   "sha256": "7adc0eb057395ca5e237d48ccc4ec26244aa06f001f240d4238745ece7943b9b",
-   "size": 43080
+   "sha256": "8a24acd37597e1f36ec8518e8cd481ad57a961f963bd5e1d1782e228febf7bd9",
+   "size": 44366
   },
   "shortsmith/factcheck.py": {
    "sha256": "a4f98267a5d9ff7292032aea8690325c5ca6c693ec480ebecf1da12320badbc9",
@@ -146,8 +146,8 @@
    "size": 10555
   },
   "shortsmith/nodes/script.py": {
-   "sha256": "9d29c69cc98dd1801b9251e74cfefedc2f9a8786f358b420d2d97aa0ccd80544",
-   "size": 12867
+   "sha256": "9c946cc9d02295e9eb9a6368e744a0fef328ef998b663f62031548ee8a1aabbd",
+   "size": 12884
   },
   "shortsmith/nodes/voice.py": {
    "sha256": "54a847f8252f0655cd1d2a52416aab6177f7a8a549f196104af59cd8405b3096",
@@ -194,8 +194,8 @@
    "size": 2854
   },
   "shortsmith/schema.py": {
-   "sha256": "cb88bce10661b0f582a34f3d5559e2c311de3c110b64e2bb9187ac1e4af736cc",
-   "size": 8381
+   "sha256": "64c155e1207e032418299f46d0bccb32740dae82c30073fc87e772ffef1d097f",
+   "size": 8675
   },
   "shortsmith/selfcheck.py": {
    "sha256": "1e5985003ca229c243d2cb398f5cb5798bcf39f78487405b31bb9dfbe65ee458",
@@ -206,8 +206,8 @@
    "size": 9640
   },
   "shortsmith/speed.py": {
-   "sha256": "dacc9f11185981137e5b31a01ea960e872e5fa7648e4c8bfc711915fd785c669",
-   "size": 13041
+   "sha256": "d854d3374c9be525469f4647f36b9772470023ba0ade2f81535ba4d3f58d9a5c",
+   "size": 13108
   },
   "shortsmith/state.py": {
    "sha256": "fa430af948041bdd67c570c358e7bbaac3a85d0830d555059f722c2795523b7f",
@@ -247,6 +247,6 @@
   }
  },
  "manifest_version": 1,
- "total_bytes": 861622,
+ "total_bytes": 863801,
  "version": "2.4.10"
 }
