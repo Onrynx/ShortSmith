@@ -77,6 +77,12 @@ The first time you open it, Settings shows every model with what it needs and
 what you get. Your computer is checked first — memory, graphics and free disk —
 and anything that will not fit is greyed out with the reason.
 
+Each model also shows about how long it takes to write one video on your
+computer, and one is suggested: the best one that still writes a story in good
+time. The times start as an estimate from your hardware. Every video you make
+measures how fast the writer really is, so the times and the suggestion become
+your computer's own (kept apart for plugged in and on battery).
+
 **Only the model you choose is downloaded.** If you are on mobile data or a
 phone hotspot, Shortsmith says so and asks before spending gigabytes of it.
 
@@ -131,7 +137,7 @@ Then choose:
 | **Express** | Skips the story check — straight to rendering |
 | **Full auto** | No stops; it checks its own work and files what passed |
 
-Press **Make Video**. It takes about 12–15 minutes. You can close the window —
+Press **Make Video**. Settings shows how long the writing takes on your computer. You can close the window —
 it keeps working.
 
 ### The other tabs
@@ -157,10 +163,10 @@ Applications; it sits quietly in the tray or menu bar.
 **Videos have no gameplay behind them.** No clips in `assets/backgrounds`, or
 they're in a format ffmpeg can't read. Try a normal `.mp4`.
 
-**It's slow.** The story is written by an AI on your own machine. On a laptop
-without a strong graphics card, 12–15 minutes per video is normal. Choosing a
-smaller model in Settings makes it quicker, and writing online with your own key
-is quicker still. While it writes, the In progress page shows what the writer is
+**It's slow.** The story is written by an AI on your own machine, so it depends
+on the computer: Settings shows how long each model takes to write a video on
+yours. Choosing a smaller model there makes it quicker, and writing online with
+your own key is quicker still. While it writes, the In progress page shows what the writer is
 doing that moment, so slow never looks like stuck. If your computer writes very
 slowly, a note there says roughly how long the rest will take.
 

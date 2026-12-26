@@ -14,14 +14,27 @@
 - After the computer has been asleep partway through, the In progress page
   says for how long, so a paused video doesn't look like a slow one.
 
-**Intel Macs are offered a writer they can run**
+**The suggested writer follows your computer's real speed**
+- The suggestion used to be the biggest writer that fits in memory. Now it is
+  the best writer that still writes a story in good time on your computer.
+  Settings shows, for every writer, about how long it takes to write one
+  video on this computer, and says in a sentence why one is suggested.
+- Those times are worked out from your computer's memory, processor and
+  graphics at first. Then they are measured: every time the writer works,
+  Shortsmith notes how fast it really went. After a video or two the times
+  are your computer's own, and the suggestion moves with them: a computer
+  faster than it looked is offered a better writer, and one slower than it
+  looked (say, with a game running) a quicker one.
+- Laptops are slower on battery, so the speed plugged in and on battery are
+  kept apart. On battery, Settings says it can take longer.
+- If you have downloaded several writers and not picked one, Shortsmith uses
+  the best of them for your computer's speed, judged the same way.
+- The tiniest writer is only suggested when nothing bigger fits. It is quick,
+  but it often can't finish a story.
 - On Intel Macs the writer runs on the processor alone, whatever graphics
-  card is fitted, but the app counted the graphics card's memory as room for
-  it. One Intel Mac was offered the biggest writer, a 19 GB download, which
-  never finished loading. Intel Macs, and other computers whose graphics
-  can't help the writer, are now offered a small writer that finishes a
-  story in reasonable time. The bigger ones are still in Settings for anyone
-  happy to wait.
+  card is fitted, but the graphics card's memory was counted as room for it.
+  One Intel Mac was offered the biggest writer, a 19 GB download, which never
+  finished loading. That no longer happens.
 
 **The first screen moves on by itself**
 - If you download a writer in the Ollama app while Shortsmith is asking how

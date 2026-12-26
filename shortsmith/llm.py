@@ -77,6 +77,19 @@ def select_model(mock: bool = False) -> dict:
         if chosen and chosen in installed:
             return {"backend": "ollama", "model": chosen, "base_url": base,
                     "reason": f"Ollama up; using {chosen}, chosen in Settings"}
+        # Nothing chosen: the best of the downloaded writers for how fast this
+        # computer really runs them, the same judgement as the recommendation.
+        if not override:
+            try:
+                from .model_profiles import best_installed
+                pick = best_installed(installed)
+            except Exception as exc:  # noqa: BLE001 -- the old order still works
+                log("warn", f"could not judge the writers here: {exc}")
+                pick = None
+            if pick:
+                return {"backend": "ollama", "model": pick, "base_url": base,
+                        "reason": f"Ollama up; using {pick}, the best writer here "
+                                  "for this computer's speed"}
         prefs = ([override] if override else []) + (BIG_PREFS if free >= 16 else SMALL_PREFS)
         size_note = f"{free}GB free / {total}GB total -> {'14B-class' if free >= 16 else '3B/8B-class'}"
         # first preferred that is actually installed
@@ -140,7 +153,7 @@ WORDS_PER_TOKEN = 0.75
 
 # This render's writing so far. The speed shown on screen, and the trimming of
 # optional work on slow computers, are measured from it.
-STATS = {"calls": 0, "tokens": 0, "writing_s": 0.0}
+STATS = {"calls": 0, "tokens": 0, "writing_s": 0.0, "read_tokens": 0, "read_s": 0.0}
 _watcher = None
 _broken: Optional[WriterUnavailable] = None
 
@@ -161,7 +174,7 @@ def reset_run() -> None:
     """Start a render with a clean slate: no speed measured, nothing broken."""
     global _broken
     _broken = None
-    STATS.update(calls=0, tokens=0, writing_s=0.0)
+    STATS.update(calls=0, tokens=0, writing_s=0.0, read_tokens=0, read_s=0.0)
 
 
 def watch(fn) -> None:
@@ -393,6 +406,14 @@ def _stream_reply(base: str, payload: dict, writing_limit: float,
                 STATS["calls"] += 1
                 STATS["tokens"] += n
                 STATS["writing_s"] += secs
+                # Kept, so the app knows how fast each writer really is on
+                # this computer and can suggest one by that (speed.py).
+                read_n = int(chunk.get("prompt_eval_count") or 0)
+                read_s = float(chunk.get("prompt_eval_duration") or 0) / 1e9
+                STATS["read_tokens"] += read_n
+                STATS["read_s"] += read_s
+                from .speed import record
+                record(model, n, secs, read_n, read_s)
                 return "".join(parts)
     finally:
         stop.set()

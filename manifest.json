@@ -1,21 +1,21 @@
 {
- "count": 60,
+ "count": 61,
  "files": {
   ".gitattributes": {
    "sha256": "cfcf5770f1995d4e20262aa16888e8b6b6f5a5f26539edf9840848ae79f79f42",
    "size": 652
   },
   "CHANGELOG.md": {
-   "sha256": "38fbcfa7f5d71ca7e844723556eef661a31848137a719ff4c6f43e20f4a0c06b",
-   "size": 32686
+   "sha256": "4607b56c0feb8c2f8f3e8c32a9c38313225dcdd3ae324301b0ed1fc422d112e8",
+   "size": 33630
   },
   "COMPLIANCE.md": {
    "sha256": "81d19c5032d88ca40b0f87bb5d700222abbfefd0681956230779da7d9b014c79",
    "size": 3652
   },
   "README.md": {
-   "sha256": "66c68565aa5cc10b4c4208cf842f32919783f8999e7fac7188011060a684f82a",
-   "size": 14507
+   "sha256": "07bf26a2c415e1f9e01d40a2c9fdaf0023994a1751fccc2c74c031b030de0f4f",
+   "size": 14927
   },
   "app/icon.icns": {
    "sha256": "76cad7283bcb0fdc20c74d5840eed6672842d591c0f063efe175a1fa288bdc09",
@@ -30,8 +30,8 @@
    "size": 9844
   },
   "app/index.html": {
-   "sha256": "d585d1e8839a34c598a0e1a9009ed0a73e245b3c6ee16b8a3d9bbb74f70fda3d",
-   "size": 120229
+   "sha256": "ab94b727978809025ae53e305fe5aa494b65fd95f96438bec1cd315ff8ee6622",
+   "size": 121569
   },
   "assets/backgrounds/README.txt": {
    "sha256": "f42e1d43e60fd499669f7ab8030aba1c4cd048146123858310fa2e65e997093a",
@@ -62,8 +62,8 @@
    "size": 2724
   },
   "shortsmith/boot.py": {
-   "sha256": "5b63ebc3a62574afb324395eb508201e8bb8ee41e4572f30afecdc9205ea7074",
-   "size": 14910
+   "sha256": "0c441657a52a02a96df14996ab1e83e290a89d0f21df2f53d0f42020b94523d9",
+   "size": 15462
   },
   "shortsmith/clips.py": {
    "sha256": "09685ec5e2ffa1d91485ca6e1744c930a76f50d87f0261b4684482a24e3e2592",
@@ -106,20 +106,20 @@
    "size": 10841
   },
   "shortsmith/hardware.py": {
-   "sha256": "83b823dc29f6b4ad0ffb1744602d3d3d434f2a0bf34e82a96761704291b20ce0",
-   "size": 13768
+   "sha256": "fd0735519107e9f4d69d8c6b96d4f9d552b7b9b3e4b6888403e037139f433c5a",
+   "size": 16239
   },
   "shortsmith/llm.py": {
-   "sha256": "4ac465a23bde9fa909e60f2ea5c4bab26a16cb6d4f058524e01ea9b9ccfbbe49",
-   "size": 24032
+   "sha256": "8673c7014b47760619083b1f098237863efbc59280bfc8f727c21fddf571da96",
+   "size": 25325
   },
   "shortsmith/metadata.py": {
    "sha256": "3b0f167093ff5a2e55fdbacac392d6c10189fabf3ce6a175bc856a0140d10498",
    "size": 7739
   },
   "shortsmith/model_profiles.py": {
-   "sha256": "439ea7c73a093f72c79f8525e0c69d392f4cde3928a2e0c47e6a20ff8bfae773",
-   "size": 12109
+   "sha256": "d955f6c6ce10ad7681ec810fa8f052918facac67082494114075abfb79f61125",
+   "size": 14033
   },
   "shortsmith/network.py": {
    "sha256": "5e2bef0f1526d31aeae1cf6e89a4f2761a079b51e8bd2149a41d144437667ff9",
@@ -146,8 +146,8 @@
    "size": 10555
   },
   "shortsmith/nodes/script.py": {
-   "sha256": "34fdbc12132141299a02be750d419a0328e4d1d3d37c0f4db8a4d78750c6334c",
-   "size": 12472
+   "sha256": "9d29c69cc98dd1801b9251e74cfefedc2f9a8786f358b420d2d97aa0ccd80544",
+   "size": 12867
   },
   "shortsmith/nodes/voice.py": {
    "sha256": "54a847f8252f0655cd1d2a52416aab6177f7a8a549f196104af59cd8405b3096",
@@ -205,6 +205,10 @@
    "sha256": "b61a94a20b6368c6d66d825e59f151d0dcd545bcd775db4af298565a51530569",
    "size": 9640
   },
+  "shortsmith/speed.py": {
+   "sha256": "dacc9f11185981137e5b31a01ea960e872e5fa7648e4c8bfc711915fd785c669",
+   "size": 13041
+  },
   "shortsmith/state.py": {
    "sha256": "fa430af948041bdd67c570c358e7bbaac3a85d0830d555059f722c2795523b7f",
    "size": 4226
@@ -234,8 +238,8 @@
    "size": 32850
   },
   "shortsmith/webapp.py": {
-   "sha256": "d5b4b63b1df8a78eee969bf455559f9034c733f6fb4bfa7b41fdb6a23560df09",
-   "size": 59206
+   "sha256": "0eeb0e2076add1731bfb0b97ca8bb9f2f8643adc5be2b374e683e0e91e3c9e36",
+   "size": 59268
   },
   "shortsmith/writer.py": {
    "sha256": "ea03866fa75e7048ae91561ba843351d50f5fb527c4b76dbf215a49edca8dfd1",
@@ -243,6 +247,6 @@
   }
  },
  "manifest_version": 1,
- "total_bytes": 839180,
+ "total_bytes": 861622,
  "version": "2.4.10"
 }

@@ -219,29 +219,72 @@ def catalog_for(hw: dict | None = None) -> list[dict]:
             "runnable": bool(fits_mem and fits_disk),
             "reason": reason,
         })
+    # How long each would take to write a story here: measured where it has
+    # written before, worked out from what has been measured or from the
+    # hardware where it has not (see speed.py).
+    try:
+        from .speed import estimate_all
+        times = estimate_all(CATALOG, hw)
+        for o in out:
+            o.update(times.get(o["tag"]) or {})
+    except Exception as exc:  # noqa: BLE001 -- the menu still works without times
+        from .utils import log
+        log("warn", f"could not estimate writing times: {exc}")
     return out
 
 
 def recommend(hw: dict | None = None) -> dict:
-    """Best runnable model for this machine, with the menu alongside it."""
+    """Best writer for this machine, with the menu alongside it.
+
+    Not the biggest that fits: the most capable one that writes a story in
+    good time here, judged by how fast writers really run on this computer
+    (speed.py). As videos are made the measurements firm up, and the
+    recommendation follows them.
+    """
+    from .hardware import power_source
+    from .speed import choose, explain
     hw = hw or scan()
     options = catalog_for(hw)
-    runnable = [o for o in options if o["runnable"]]
-    # On the processor alone (no graphics chip the writer can use) a 7-8B
-    # writer manages two or three words a second and a story takes hours; a
-    # 3B one writes about three times as fast. The bigger ones stay on the
-    # menu for anyone who would rather wait.
-    if not hw.get("unified_memory") and not hw.get("vram_gb"):
-        runnable = [o for o in runnable if o["params"] <= 3] or runnable
-    # biggest that fits; falls back to the smallest if nothing does
-    best = max(runnable, key=lambda o: o["params"]) if runnable else options[-1]
+    best = None
+    if all(o.get("minutes") for o in options):
+        best = choose(options)
+    if best is None:            # no times to go by: the biggest that fits
+        runnable = [o for o in options if o["runnable"]]
+        best = max(runnable, key=lambda o: o["params"]) if runnable else options[-1]
+    power = power_source()
+    why = ""
+    if best.get("minutes"):
+        why = explain(best, {o["tag"]: o["label"] for o in options}, power)
     return {
         "hardware": hw,
         "usable_gb": usable_gb(hw),
         "recommended": best["tag"],
         "profile": profile_for(best["tag"]),
         "options": options,
+        "why": why,
+        "power": power,
     }
+
+
+def best_installed(installed: list[str], hw: dict | None = None) -> str | None:
+    """Of the writers downloaded here, the one to use when none was chosen.
+
+    Judged the same way as the recommendation, so a computer with several
+    writers uses the best one it can run in good time, not simply the
+    biggest. Writers not on the list are left to the caller.
+    """
+    from .speed import choose
+    hw = hw or scan()
+    mine = {}
+    for o in catalog_for(hw):
+        for name in installed:
+            if name in (o["tag"], o["tag"] + ":latest"):
+                # Downloaded means it runs here, if slowly; the time says how slowly.
+                mine[o["tag"]] = (name, dict(o, runnable=True))
+    if not mine:
+        return None
+    pick = choose([o for _, o in mine.values()])
+    return mine[pick["tag"]][0] if pick else None
 
 
 def explain(tag: str) -> str:

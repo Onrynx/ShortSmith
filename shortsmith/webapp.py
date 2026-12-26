@@ -341,15 +341,17 @@ def _connection() -> dict:
 def machine_info() -> dict:
     """Hardware + model menu. Read from cache; only scans on first ever call."""
     from .hardware import scan, summary
-    from .model_profiles import BASE_INSTALL_GB, catalog_for, recommend
+    from .model_profiles import BASE_INSTALL_GB, recommend
     hw = scan()
     rec = recommend(hw)
     return {
         "hardware": hw,
         "summary": summary(hw),
         "recommended": rec["recommended"],
+        "why": rec.get("why", ""),
+        "power": rec.get("power", ""),
         "profile": rec["profile"],
-        "options": catalog_for(hw),
+        "options": rec["options"],
         "base_install_gb": BASE_INSTALL_GB,
         "installed": installed_models(),
         "installed_detail": _installed_detail(),

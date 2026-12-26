@@ -600,6 +600,7 @@ tr.dis{opacity:.42}
         <div id="wLocal">
         <h2>Writer model</h2>
         <div class="muted" id="mUsing" style="margin-bottom:10px"></div>
+        <div class="muted" id="mWhy" style="margin-bottom:10px"></div>
         <div class="card" id="pullBox" style="display:none;margin-bottom:12px"></div>
         <div class="card"><table id="models"></table></div>
         <div id="mOthers"></div>
@@ -708,9 +709,7 @@ async function makeVideo(){
                                     voice:VOICE, mode:MODE, count:COUNT});
   if(r.error){ notify('Could not start', r.error, 'bad'); if(r.needs_writer) go('machine'); return; }
   notify(COUNT > 1 ? `Queued ${COUNT} versions` : 'Making your Short',
-         COUNT > 1 ? 'They render one after another — about '
-                     + (COUNT*13) + ' minutes in total.'
-                   : 'This takes about 12–15 minutes.');
+         COUNT > 1 ? 'They render one after another.' : makeHint());
   go('progress'); refresh();
 }
 async function cancelRender(){ await api('/api/cancel', {}); refresh(); }
@@ -1723,9 +1722,15 @@ async function loadMachine(){
         + (m.chosen === m.using ? ', which you chose.' : ', picked automatically. Press '
            + 'Use this on any model you have to choose it yourself.')
     : 'No model is loaded yet. Download one, or press Use this on one you have.';
+  // Why this one: how long each takes to write a story on this computer,
+  // measured where it has written here before (see speed.py).
+  $('#mWhy').textContent = m.why || '';
+  const perVideo = o => !o.runnable || !o.minutes ? ''
+    : fmtMinutes(o.minutes) + (o.speed === 'measured' ? ' <span class="muted2">measured</span>' : '');
   const known = new Set();
   $('#models').innerHTML =
-    '<tr><th>Model</th><th>Download</th><th>Total</th><th>What you get</th><th></th></tr>' +
+    '<tr><th>Model</th><th>Download</th><th>Total</th><th>Writing per video</th>'
+    + '<th>What you get</th><th></th></tr>' +
     (m.options||[]).map(o=>{
       const name = nameOf(o.tag);
       if(name) known.add(name);
@@ -1734,7 +1739,7 @@ async function loadMachine(){
         : `<button class="btn g sm" onclick="pullModel('${o.tag}')">Download</button>`;
       return `<tr class="${o.tag===m.recommended?'pick':(o.runnable?'':'dis')}">
       <td><b>${esc(o.label)}</b>${o.tag===m.recommended?' <span class="badge best">recommended</span>':''}</td>
-      <td>${o.download_gb} GB</td><td>${o.total_install_gb} GB</td>
+      <td>${o.download_gb} GB</td><td>${o.total_install_gb} GB</td><td>${perVideo(o)}</td>
       <td>${o.runnable?esc(o.blurb):'<span class="badge no">'+esc(o.reason)+'</span>'}</td>
       <td>${btn}</td></tr>`;}).join('');
   // Models Ollama has that are not in the list above: downloaded by name, or
@@ -1957,6 +1962,24 @@ async function offerOldCopies(){
 }
 
 let MACHINE = null;
+function fmtMinutes(m){
+  return 'about ' + (m < 1.5 ? '1 min' : m < 60 ? Math.round(m) + ' min' : (Math.round(m / 30) / 2) + ' h');
+}
+// How long the story takes to write with the writer in use, on this
+// computer: measured once it has written here (see speed.py), '' if unknown.
+function writeTime(){
+  const m = MACHINE;
+  if(!m || m.online) return '';
+  const tag = m.using || m.recommended;
+  const o = (m.options || []).find(x => x.tag === tag || x.tag + ':latest' === tag);
+  return o && o.minutes ? fmtMinutes(o.minutes) : '';
+}
+function makeHint(){
+  if(MACHINE && MACHINE.online) return 'The story is written online in a few minutes, then the video is made here.';
+  const w = writeTime();
+  return w ? 'The story takes ' + w + ' to write on this computer, then the video is made from it.'
+           : 'The story is written on this computer, then the video is made from it.';
+}
 async function useModel(name){
   const r = await api('/api/model/use', {model: name});
   if(!r || r.error) return notify('Could not switch', (r && r.error) || 'Shortsmith did not answer.', 'bad');
@@ -2072,7 +2095,7 @@ async function refresh(){
       + (r.step||'?') + ' of 5 · ' + esc(r.label) + '</span>';
   }
   $('#makeBtn').disabled = BUSY;
-  $('#makeHint').textContent = BUSY ? 'A render is already running.' : 'Takes about 12–15 minutes.';
+  $('#makeHint').textContent = BUSY ? 'A render is already running.' : makeHint();
   renderProgress(r);
   renderGate(s.gate);
   renderResume(s.resume);
@@ -2223,7 +2246,8 @@ let SEEN = {phase:null, pending:null, ready:false};
 function announce(s){
   const r = s.render || {}, n = (s.pending || []).length;
   if(SEEN.phase && r.phase !== SEEN.phase){
-    if(r.phase === 'done')   notify('Video ready', (r.title||'Your short') + ' is waiting in Review.', 'good');
+    if(r.phase === 'done'){  notify('Video ready', (r.title||'Your short') + ' is waiting in Review.', 'good');
+                             loadMachine(); }  // the writer's speed was just measured again
     if(r.phase === 'failed') notify('Render failed', r.message || 'See In progress for details.', 'bad');
     if(r.phase === 'running' && SEEN.phase === 'idle') notify('Started', 'Writing your story now.');
   }

@@ -135,7 +135,8 @@ def _record_warm(seconds: float) -> None:
 
 
 def _warm_model(model: str) -> None:
-    """Ask for one token so the weights are resident before the user clicks.
+    """Ask for a short reply so the weights are resident before the user clicks,
+    and so how fast this writer runs here is known before the first video.
 
     It loads the model with the same context size the story requests use.
     Without that, Ollama loaded it here at its own default size, and the first
@@ -144,15 +145,24 @@ def _warm_model(model: str) -> None:
     """
     import json
     from .llm import ollama_options
-    payload = json.dumps({"model": model, "prompt": "hi", "stream": False,
-                          "options": {"num_predict": 1,
+    payload = json.dumps({"model": model, "prompt": "Describe a quiet harbour at dawn.",
+                          "stream": False,
+                          "options": {"num_predict": 24,
                                       "num_ctx": ollama_options(model)["num_ctx"]}}).encode()
     req = urllib.request.Request(f"{_base_url()}/api/generate", data=payload,
                                  headers={"Content-Type": "application/json"})
     # Three minutes, not ten. The app is not usable until this returns, and on
     # a computer short of memory a load can take far longer; past this the app
     # opens anyway and the first video finishes loading the writer, saying so.
-    urllib.request.urlopen(req, timeout=180).read()
+    raw = urllib.request.urlopen(req, timeout=180).read()
+    try:
+        r = json.loads(raw.decode("utf-8", "replace"))
+        from .speed import record
+        record(model, int(r.get("eval_count") or 0), float(r.get("eval_duration") or 0) / 1e9,
+               int(r.get("prompt_eval_count") or 0),
+               float(r.get("prompt_eval_duration") or 0) / 1e9)
+    except Exception:  # noqa: BLE001 -- the warm-up did its job either way
+        pass
 
 
 def _run() -> None:

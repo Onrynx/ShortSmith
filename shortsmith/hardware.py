@@ -27,14 +27,16 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
 from .utils import CREATE_NO_WINDOW, ROOT, STATE_DIR, log, read_json, write_json
 
 _CACHE = STATE_DIR / "hardware.json"
-_SCAN_VERSION = 2          # bump to invalidate caches after changing probes
+_SCAN_VERSION = 3          # bump to invalidate caches after changing probes
                            # 2: Intel Macs no longer report graphics memory
+                           # 3: physical cores and the Mac chip name
 
 
 def _run(cmd: list[str], timeout: float = 6.0) -> str:
@@ -206,6 +208,63 @@ def has_battery() -> bool:
     return found
 
 
+_POWER = {"at": 0.0, "value": ""}
+
+
+def power_source() -> str:
+    """'battery' or 'plugged' right now; a computer without a battery is plugged.
+
+    Laptops slow down a lot unplugged, so the writer's speed is kept apart for
+    each. Read at most every 30 seconds. SHORTSMITH_POWER overrides it, for tests.
+    """
+    forced = os.environ.get("SHORTSMITH_POWER", "").strip().lower()
+    if forced in ("battery", "plugged"):
+        return forced
+    now = time.time()
+    if _POWER["value"] and now - _POWER["at"] < 30:
+        return _POWER["value"]
+    value = "plugged"
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _Power(ctypes.Structure):
+                _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte),
+                            ("percent", ctypes.c_ubyte), ("saver", ctypes.c_ubyte),
+                            ("left", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+            ps = _Power()
+            if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(ps)) and ps.ac == 0:
+                value = "battery"
+        elif sys.platform == "darwin":
+            if "'Battery Power'" in _run(["/usr/bin/pmset", "-g", "batt"]):
+                value = "battery"
+        else:
+            mains = [p for p in Path("/sys/class/power_supply").glob("*")
+                     if (p / "type").is_file() and (p / "type").read_text().strip() == "Mains"]
+            if mains and not any((p / "online").is_file()
+                                 and (p / "online").read_text().strip() == "1" for p in mains):
+                value = "battery"
+    except Exception:  # noqa: BLE001 -- not knowing counts as plugged in
+        value = "plugged"
+    _POWER.update(at=now, value=value)
+    return value
+
+
+def _physical_cores() -> int | None:
+    try:
+        import psutil  # type: ignore
+        return psutil.cpu_count(logical=False) or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _cpu_name() -> str:
+    """The Mac's chip ("Apple M2 Pro"), which says how fast its memory is."""
+    if sys.platform == "darwin":
+        return _run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"])
+    return ""
+
+
 def _platform_key() -> str:
     """Enough of this machine's identity to notice it is a different one."""
     return f"{platform.system()}|{platform.machine()}|{platform.node()}"
@@ -251,6 +310,8 @@ def scan(use_cache: bool = True) -> dict:
         "arch": platform.machine() or "",
         "apple_silicon": system == "Darwin" and platform.machine() in ("arm64", "aarch64"),
         "cpu_cores": os.cpu_count() or 0,
+        "cpu_physical": _physical_cores(),
+        "cpu_name": _cpu_name(),
         "ram_total_gb": total_ram,
         "ram_free_gb": free_ram,
         "gpu_name": gpu_name,
@@ -315,8 +376,10 @@ def usable_gb(hw: dict | None = None) -> float:
 def summary(hw: dict | None = None) -> str:
     """One human line for logs and the setup screen."""
     hw = hw or scan()
-    bits = [f"{hw['os']} {hw.get('arch','')}".strip(),
-            f"{hw['cpu_cores']} cores",
+    bits = [f"{hw['os']} {hw.get('arch','')}".strip()]
+    if hw.get("cpu_name"):
+        bits.append(str(hw["cpu_name"]))
+    bits += [f"{hw['cpu_cores']} cores",
             f"{hw['ram_total_gb']} GB RAM ({hw['ram_free_gb']} free)"]
     if hw.get("gpu_name"):
         g = hw["gpu_name"]

@@ -182,6 +182,12 @@ def node_script(state: dict) -> dict:
     # misinformed by a made-up argument between flatmates — and the check costs
     # two model calls per claim, so it is spent only where it buys something.
     findings = _fact_check(state, script, plan, model_info, source)
+    if source == "plan" and model_info.get("backend") == "ollama":
+        # What a whole story took, so the time shown for each writer in
+        # Settings is this computer's, not a guess (speed.py).
+        from ..speed import record_story
+        record_story(model_info.get("model", ""), int(llm.STATS.get("read_tokens") or 0),
+                     int(llm.STATS.get("tokens") or 0))
 
     heroes = sum(1 for s in script["scenes"] if s.get("hero"))
     shape = (plan or {}).get("structure", "—")

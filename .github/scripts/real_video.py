@@ -180,7 +180,8 @@ machine = api("/api/machine")
 tag = machine.get("recommended")
 if not tag:
     finish(False, f"the app did not recommend a writer: {machine}")
-note("This Mac", f"{machine.get('summary')} -- the app recommends {tag}")
+note("This Mac", f"{machine.get('summary')} -- the app recommends {tag}. "
+                 f"Why: {machine.get('why') or '(no reason given)'}")
 
 # --------------------------------------------------------------------------- #
 # The writer download, through the app, as a person presses Download
@@ -320,6 +321,24 @@ note("The lid", f"froze everything at {words_before} words for {FREEZE // 60} mi
                 f"video carried on. Progress screen said: {seen_asleep or '(no asleep line)'}")
 note("Lid reminder", seen_lid or "(the keep-the-lid-open line never showed)")
 
+# What the app measured while it wrote, and what it suggests now. The
+# suggestion is meant to follow this computer's real speed, not fixed rules.
+after = api("/api/machine")
+used = next((o for o in after.get("options") or [] if o.get("tag") == tag), {})
+try:
+    kept = json.loads((APP / ".shortsmith_state" / "writer_speed.json").read_text(encoding="utf-8"))
+except Exception:  # noqa: BLE001
+    kept = {}
+story = (kept.get("stories") or {}).get(tag) or {}
+note("What the app learned",
+     f"{tag} wrote {used.get('words_per_second', '?')} words a second here "
+     f"({used.get('speed', '?')}). One story meant reading {round(story.get('read') or 0)} "
+     f"tokens and writing {round(story.get('written') or 0)}. It now expects about "
+     f"{used.get('minutes', '?')} minutes of writing per video, and recommends "
+     f"{after.get('recommended')}. Why: {after.get('why') or '(no reason given)'} "
+     f"Every writer: " + ", ".join(f"{o.get('tag')} {o.get('minutes')} min ({o.get('speed')})"
+                                  for o in after.get("options") or [] if o.get("runnable")))
+
 videos = sorted((p for p in APP.rglob("*.mp4") if "pending" in p.parts),
                 key=lambda p: p.stat().st_mtime)
 if not videos:
@@ -335,6 +354,8 @@ if not seen_lid:
     problems.append("the keep-the-lid-open line never showed")
 if stuck_on_choice:
     problems.append("the window stayed on the choose-a-writer screen after a writer was chosen")
+if used.get("speed") != "measured" or not story:
+    problems.append("the app did not keep how fast the writer was, or what a story took")
 if problems:
     finish(False, "a video was made, but " + "; ".join(problems))
 finish(True, f"{video.name}, {video.stat().st_size / 1024 ** 2:.1f} MB, made in "
